@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.env
+.env.local
+*.tsbuildinfo
+coverage/
+.quality-runs/
+.DS_Store

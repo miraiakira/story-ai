@@ -1,0 +1,29 @@
+{
+  "name": "storyforge-ai",
+  "private": true,
+  "packageManager": "pnpm@9.15.7",
+  "engines": {
+    "node": ">=24 <25",
+    "pnpm": ">=9.15 <10"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @storyforge/web dev",
+    "lint": "eslint . --max-warnings 0",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm --workspace-concurrency=1 -r typecheck && tsc --noEmit",
+    "test:unit": "vitest run --maxWorkers=1 --no-file-parallelism",
+    "db:generate": "pnpm --filter @storyforge/db db:generate",
+    "db:migrate": "pnpm --filter @storyforge/db db:migrate"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint": "^9.39.0",
+    "eslint-config-next": "^16.0.0",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.46.0",
+    "vitest": "^4.0.0",
+    "@types/node": "^24.0.0"
+  },
+  "type": "module"
+}

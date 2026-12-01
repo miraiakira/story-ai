@@ -1,0 +1,22 @@
+{
+  "name": "@storyforge/ai",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./schemas": "./src/schemas.ts",
+    "./provider": "./src/provider.ts",
+    "./outline-schemas": "./src/outline-schemas.ts",
+    "./chapter-schemas": "./src/chapter-schemas.ts",
+    "./manuscript-schemas": "./src/manuscript-schemas.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "ai": "^6.0.0",
+    "@ai-sdk/openai": "^3.0.0",
+    "zod": "^4.1.0",
+    "server-only": "^0.0.1"
+  }
+}

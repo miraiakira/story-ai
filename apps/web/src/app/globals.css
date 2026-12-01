@@ -1,0 +1,412 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-paper: #f4f1e9;
+  --color-surface: #fffdf8;
+  --color-ink: #242b26;
+  --color-muted: #64695f;
+  --color-line: #e4ded0;
+  --color-accent: #285749;
+  --color-selection: #e7efe5;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei',
+    sans-serif;
+  --font-editorial: 'Songti SC', 'Noto Serif CJK SC', SimSun, Georgia, serif;
+}
+
+.studio textarea.studio-prose {
+  padding: 0.9rem 1rem;
+  font-family: var(--font-editorial);
+  font-size: 1.04rem;
+  line-height: 1.95;
+}
+
+@layer base {
+  body {
+    margin: 0;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    line-height: 1.65;
+    font-family: var(--font-sans);
+  }
+  * {
+    box-sizing: border-box;
+  }
+}
+
+@layer components {
+  .studio-shell {
+    display: grid;
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+    min-height: 100dvh;
+  }
+
+  .studio-library {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow: auto;
+    border-right: 1px solid #33453d;
+    padding: 1.5rem 1rem;
+    color: #f5f2e7;
+    background: #202e28;
+  }
+
+  .studio-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0 0.25rem 1.65rem;
+    padding-bottom: 1.6rem;
+    border-bottom: 1px solid #42524a;
+  }
+
+  .studio-mark {
+    display: grid;
+    width: 2.65rem;
+    height: 2.65rem;
+    flex: none;
+    place-items: center;
+    border: 1px solid #d9bb7f;
+    border-radius: 0.58rem;
+    color: #f0d7a7;
+    font:
+      italic 1.75rem/1 Georgia,
+      serif;
+    background: #34473d;
+  }
+
+  .studio-wordmark {
+    font:
+      1.45rem/1.1 Georgia,
+      serif;
+    letter-spacing: -0.055em;
+  }
+
+  .studio-brand-caption,
+  .studio-library-empty,
+  .studio-project-description {
+    color: #b9c6bc;
+    font-size: 0.75rem;
+  }
+
+  .studio-brand-caption {
+    margin-top: 0.35rem;
+  }
+
+  .studio-library-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin: 0 0.25rem 0.75rem;
+    font-size: 0.86rem;
+    font-weight: 650;
+  }
+
+  .studio-library .studio-add-project {
+    color: #f0d7a7;
+  }
+
+  .studio-library .studio-add-project:not(:disabled):hover {
+    color: #fff3d9;
+    background: #3b4b41;
+  }
+
+  .studio-library .studio-add-project:disabled {
+    color: #a8ada5;
+  }
+
+  .studio-library .ant-spin {
+    color: #f0d7a7;
+  }
+
+  .studio-library-empty {
+    padding-inline: 0.35rem;
+  }
+
+  .studio-projects {
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .studio-project {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    padding: 0.55rem;
+    border: 1px solid transparent;
+    border-radius: 0.65rem;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .studio-project:not(:disabled):hover {
+    background: #2e3e35;
+  }
+
+  .studio-project[aria-pressed='true'] {
+    border-color: #627363;
+    background: #35483d;
+  }
+
+  .studio-project:focus-visible {
+    outline: 2px solid #e5c68e;
+    outline-offset: 2px;
+  }
+
+  .studio-project:disabled {
+    cursor: wait;
+  }
+
+  .studio-project-cover {
+    display: grid;
+    min-height: 2.5rem;
+    place-items: center;
+    border-inline-start: 3px solid #b99a62;
+    border-radius: 0.2rem;
+    color: #483c25;
+    background: #ebdbc0;
+    font-family: var(--font-editorial);
+    font-weight: 650;
+  }
+
+  .studio-main {
+    min-width: 0;
+    padding: clamp(1.25rem, 3.1vw, 3.75rem);
+  }
+
+  .studio-content {
+    max-width: 90rem;
+    margin-inline: auto;
+    container: studio-content / inline-size;
+  }
+
+  .proposal-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .proposal-draft {
+    container: proposal-draft / inline-size;
+    scroll-margin-top: 1rem;
+  }
+
+  .proposal-save-bar {
+    position: sticky;
+    z-index: 2;
+    bottom: 0;
+    margin-top: 1.5rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--color-line);
+    background: var(--color-surface);
+  }
+
+  @container studio-content (min-width: 54rem) {
+    .proposal-draft-jump {
+      display: none;
+    }
+
+    .proposal-workspace {
+      grid-template-columns: minmax(17rem, 0.72fr) minmax(0, 1.28fr);
+    }
+  }
+
+  @container proposal-draft (min-width: 31rem) {
+    .proposal-overview,
+    .proposal-character-fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .proposal-field-wide {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .studio-project-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.25rem 0 1.6rem;
+  }
+
+  .studio-project-header h1,
+  .studio-welcome h1 {
+    overflow-wrap: anywhere;
+    font-family: var(--font-editorial);
+    font-size: clamp(2rem, 4vw, 3.35rem);
+    font-weight: 650;
+    letter-spacing: -0.04em;
+    line-height: 1.25;
+  }
+
+  .studio-project-summary {
+    max-width: 60ch;
+    margin-top: 0.65rem;
+    color: var(--color-muted);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .studio-project-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem;
+    padding-top: 0.35rem;
+  }
+
+  .studio-status {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.45rem;
+    color: var(--color-muted);
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+  }
+
+  .studio-status::before {
+    width: 0.42rem;
+    height: 0.42rem;
+    flex: none;
+    border-radius: 100%;
+    background: #648373;
+    content: '';
+  }
+
+  .studio-status[data-dirty='true']::before {
+    background: #b37627;
+  }
+
+  .studio-workflow {
+    margin-bottom: 1.6rem;
+    padding-bottom: 1.1rem;
+    border-bottom: 1px solid var(--color-line);
+    overflow-x: auto;
+  }
+
+  .studio-workflow .studio-workflow-control {
+    padding: 0.25rem;
+  }
+
+  .studio-welcome {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(10rem, 0.65fr);
+    align-items: center;
+    gap: clamp(1rem, 4vw, 5rem);
+    max-width: 69rem;
+    min-height: min(34rem, 80vh);
+    margin: clamp(0.75rem, 6vh, 5rem) auto 0;
+    padding: clamp(1.5rem, 5vw, 5rem);
+    border: 1px solid var(--color-line);
+    border-radius: 1.4rem;
+    background:
+      radial-gradient(ellipse at 88% 45%, #e5e9d8 0, transparent 55%), #fffdf6;
+  }
+
+  .studio-welcome p {
+    margin: 1rem 0 1.8rem;
+    color: var(--color-muted);
+  }
+
+  .studio-book {
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+  }
+
+  .studio-book-cover {
+    display: grid;
+    width: min(100%, 12rem);
+    aspect-ratio: 3 / 4;
+    place-items: center;
+    border: 1px solid #365c4b;
+    border-inline-start: 0.55rem solid #234235;
+    border-radius: 0.25rem 0.7rem 0.7rem 0.25rem;
+    color: #f2ddb2;
+    background:
+      repeating-linear-gradient(125deg, transparent 0 7px, #f4ead40a 7px 8px),
+      #355a48;
+    box-shadow:
+      7px 7px 0 #e7d9bb,
+      8px 8px 0 #a89b7c,
+      15px 23px 30px #2c3c352b;
+    transform: rotate(11deg);
+  }
+
+  .studio-book-cover span {
+    display: grid;
+    width: 74%;
+    height: 80%;
+    place-items: center;
+    border: 1px solid #d6b983;
+    border-radius: 6rem 6rem 0.25rem 0.25rem;
+    font:
+      italic clamp(2rem, 6vw, 4.25rem)/1 Georgia,
+      serif;
+  }
+
+  .studio-panel-heading {
+    padding: 1.15rem 1.35rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.9rem;
+    background: var(--color-surface);
+  }
+
+  .studio-prose {
+    font-family: var(--font-editorial);
+    font-size: 1.04rem;
+    line-height: 1.95;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 63.99rem) {
+    .studio-shell {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-library {
+      position: static;
+      height: auto;
+      padding: 0.9rem 1.25rem;
+      border-right: 0;
+    }
+
+    .studio-brand {
+      margin-bottom: 0.8rem;
+      padding-bottom: 0.8rem;
+    }
+
+    .studio-projects {
+      grid-auto-columns: minmax(9rem, 13rem);
+      grid-auto-flow: column;
+      overflow-x: auto;
+      padding: 0.2rem 0.15rem 0.35rem;
+    }
+  }
+
+  @media (max-width: 36rem) {
+    .studio-welcome {
+      grid-template-columns: minmax(0, 1fr);
+      min-height: 0;
+    }
+
+    .studio-book {
+      padding: 0.5rem 0 1.2rem;
+    }
+
+    .studio-book-cover {
+      width: 7rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .studio-project {
+      transition:
+        background-color 150ms,
+        border-color 150ms;
+    }
+  }
+}
