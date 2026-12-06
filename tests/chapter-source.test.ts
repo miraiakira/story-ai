@@ -83,9 +83,9 @@ describe('正文可信来源和连续性', () => {
     previous.sourceSnapshot.sourceOutlineVersion = 2;
     expect(() => chapterSource(next, savedOutline, input, previous)).toThrow();
   });
-  it('上一章只取末尾4000字符，保留ID、编辑版本与截断信息', () => {
+  it('保存完整前章快照，保留正文ID和作者编辑版本', () => {
     const previous = makeSaved();
-    previous.content.body = '前'.repeat(1000) + '尾'.repeat(4000);
+    previous.content.body = '前'.repeat(8000) + '尾'.repeat(4000);
     previous.version = 3;
     const result = chapterSource(
       { ...identity, chapterNumber: 2 },
@@ -98,9 +98,21 @@ describe('正文可信来源和连续性', () => {
       previousChapterNumber: 1,
       previousTextId: previous.id,
       previousTextVersion: 3,
+      excerpt: previous.content.body,
+      truncated: false,
+    });
+  });
+  it('历史的4000字符节选仍可读取', () => {
+    const previous = makeSaved();
+    const snapshot = makeSource(2, {
+      mode: 'previous_saved',
+      previousChapterNumber: 1,
+      previousTextId: previous.id,
+      previousTextVersion: previous.version,
       excerpt: '尾'.repeat(4000),
       truncated: true,
     });
+    expect(snapshot.continuity).toMatchObject({ truncated: true });
   });
   it('手工背景允许后续章，保留明确模式而不伪装正文', () => {
     const manual = {

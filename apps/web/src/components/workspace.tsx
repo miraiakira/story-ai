@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, App, Button, Segmented, Spin } from 'antd';
 import { z } from 'zod';
 import type { ChapterIdentity } from '@storyforge/ai/chapter-schemas';
+import type { ManuscriptSelection } from '@storyforge/ai/manuscript-schemas';
 import {
   ProjectSchema,
   type Project,
@@ -14,11 +15,14 @@ import { StoryWorkspace } from '../features/story-proposals/story-workspace';
 import { OutlineWorkspace } from '../features/novel-outlines/outline-workspace';
 import { ChapterWorkspace } from '../features/chapters/chapter-workspace';
 import { ManuscriptWorkspace } from '../features/manuscript/manuscript-workspace';
+import { DraftWorkspace } from '../features/manuscript/draft-workspace';
 import {
   cleanStatus,
   useDiscardConfirmation,
   type WorkspaceStatus,
 } from '../features/workspace-status';
+
+type Area = 'draft' | 'story' | 'outline' | 'chapter' | 'manuscript';
 
 export function Workspace() {
   const { message } = App.useApp();
@@ -26,12 +30,12 @@ export function Workspace() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState<Project | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [area, setArea] = useState<
-    'story' | 'outline' | 'chapter' | 'manuscript'
-  >('story');
+  const [area, setArea] = useState<Area>('draft');
   const [session, setSession] = useState(0);
   const [chapterDestination, setChapterDestination] =
     useState<ChapterIdentity | null>(null);
+  const [manuscriptDestination, setManuscriptDestination] =
+    useState<ManuscriptSelection | null>(null);
   const sessionRef = useRef(0);
   const [status, setStatus] = useState<WorkspaceStatus>(cleanStatus);
   const [loading, setLoading] = useState(false);
@@ -100,6 +104,7 @@ export function Workspace() {
     const token = ++projectEpoch.current;
     newSession();
     setChapterDestination(null);
+    setManuscriptDestination(null);
     setActiveId(id);
     setProject(null);
     setLoading(true);
@@ -118,15 +123,24 @@ export function Workspace() {
     if (await confirmDiscard(status.dirty)) await load(id);
   };
   const switchArea = async (
-    next: 'story' | 'outline' | 'chapter' | 'manuscript',
+    next: Area,
     destination: ChapterIdentity | null = null,
   ) => {
     if (busy || next === area) return;
     if (await confirmDiscard(status.dirty)) {
       newSession();
       setChapterDestination(destination);
+      setManuscriptDestination(null);
       setArea(next);
     }
+  };
+  const openDraftResult = (selection: ManuscriptSelection) => {
+    if (session !== sessionRef.current || selection.projectId !== project?.id)
+      return;
+    newSession();
+    setChapterDestination(null);
+    setManuscriptDestination(selection);
+    setArea('manuscript');
   };
   const saveProject = async (values: ProjectInput) => {
     if (projectSaveLock.current) return;
@@ -146,7 +160,10 @@ export function Workspace() {
         },
       );
       if (projectDialog === 'edit') setProject(result);
-      else await load(result.id);
+      else {
+        setArea('draft');
+        await load(result.id);
+      }
       setProjectDialog(null);
       onSaved();
       message.success('作品已保存');
@@ -250,7 +267,7 @@ export function Workspace() {
                 <p>
                   {projects.length
                     ? '从作品列表选择一本小说，继续创作。'
-                    : '从一个创意开始，逐章写成小说。'}
+                    : '输入一个创意，生成一部可以从头读到结局的小说初稿。'}
                 </p>
                 <Button
                   type="primary"
@@ -295,25 +312,30 @@ export function Workspace() {
                 </div>
               </header>
               <div className="studio-workflow">
-                <Segmented
+                <Segmented<Area>
                   className="studio-workflow-control"
                   aria-label="创作工作区"
                   value={area}
                   disabled={busy}
                   options={[
+                    { label: '一键成稿', value: 'draft' },
                     { label: '故事提案', value: 'story' },
                     { label: '小说大纲', value: 'outline' },
                     { label: '小说正文', value: 'chapter' },
                     { label: '整稿阅读', value: 'manuscript' },
                   ]}
-                  onChange={(value) =>
-                    void switchArea(
-                      value as 'story' | 'outline' | 'chapter' | 'manuscript',
-                    )
-                  }
+                  onChange={(value) => void switchArea(value)}
                 />
               </div>
-              {area === 'story' ? (
+              {area === 'draft' ? (
+                <DraftWorkspace
+                  key={`draft:${session}`}
+                  {...childProps}
+                  projectDescription={project.description}
+                  onOpenManuscript={openDraftResult}
+                  onOpenOutline={() => void switchArea('outline')}
+                />
+              ) : area === 'story' ? (
                 <StoryWorkspace key={`story:${session}`} {...childProps} />
               ) : area === 'outline' ? (
                 <OutlineWorkspace
@@ -332,6 +354,7 @@ export function Workspace() {
                 <ManuscriptWorkspace
                   key={`manuscript:${session}`}
                   {...childProps}
+                  initialSelection={manuscriptDestination}
                   onOpenChapter={(identity) =>
                     void switchArea('chapter', identity)
                   }

@@ -5,6 +5,7 @@ const required = (max: number) => z.string().trim().min(1, '不能为空').max(m
 export const OutlineGenerationInputSchema = z.strictObject({
   chapterCount: z.number().int().min(3).max(20),
   additionalRequirements: z.string().trim().max(1000).default(''),
+  targetChapterCharacters: z.number().int().min(500).max(3000).optional(),
 });
 export const NovelOutlineSchema = z.object({
   title: required(100),

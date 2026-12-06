@@ -51,7 +51,7 @@ export function OutlineEditor({
                       title: '章节标题',
                       summary: '章节摘要',
                       conflict: '核心冲突',
-                      endingHook: '结尾悬念',
+                      endingHook: '章节结尾',
                     }[field]
                   }
                 </span>

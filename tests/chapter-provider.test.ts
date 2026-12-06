@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../packages/ai/node_modules/server-only/index.js', () => ({}));
 import { createChapterProvider } from '../packages/ai/src/provider';
-import { source, content, savedText } from './chapter-fixtures';
+import { source, content, savedText, makeSource } from './chapter-fixtures';
 const revision = {
   ...source,
   revision: {
@@ -45,6 +45,31 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('正文Provider：真实SDK和离线HTTP替身', () => {
+  it('把完整前章送给模型，终章要求兑现主线结局', async () => {
+    fetchMock.mockResolvedValue(reply(JSON.stringify(content)));
+    const lastChapter = source.sourceOutlineContent.chapters.length;
+    const previousBody = '开头的底稿归属。' + '正文。'.repeat(1400);
+    const input = makeSource(lastChapter, {
+      mode: 'previous_saved',
+      previousChapterNumber: lastChapter - 1,
+      previousTextId: savedText.id,
+      previousTextVersion: 2,
+      excerpt: previousBody,
+      truncated: false,
+    });
+    await createChapterProvider().generateChapter(
+      input,
+      new AbortController().signal,
+    );
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const payload = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(payload.messages[0].content).toContain('这是终章');
+    expect(payload.messages[0].content).toContain('人物各自掌握的信息');
+    const prompt: string = payload.messages[1].content;
+    expect(JSON.parse(prompt.slice(prompt.indexOf('\n') + 1))).toMatchObject({
+      continuity: { excerpt: previousBody, truncated: false },
+    });
+  });
   it.each([false, true])(
     '新写和改稿均将写作约束传给模型（改稿=%s）',
     async (isRevision) => {

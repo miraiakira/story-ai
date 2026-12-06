@@ -387,7 +387,7 @@ export function OutlineWorkspace(
                       冲突：{chapter.conflict}
                     </p>
                     <p className="whitespace-pre-wrap text-muted">
-                      悬念：{chapter.endingHook}
+                      章节结尾：{chapter.endingHook}
                     </p>
                   </section>
                 ))}

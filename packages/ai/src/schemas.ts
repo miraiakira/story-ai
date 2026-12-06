@@ -18,9 +18,21 @@ const ActSchema = z.object({
 });
 export const CharacterPortraitSchema = z.strictObject({
   face: z.enum(['round', 'oval', 'square']),
-  hair: z.enum(['cropped', 'sidePart', 'fringe', 'long', 'bald']),
+  hair: z.enum([
+    'cropped',
+    'sidePart',
+    'fringe',
+    'long',
+    'bald',
+    'bob',
+    'tied',
+    'curly',
+  ]),
   eyewear: z.enum(['none', 'round', 'square']),
   expression: z.enum(['calm', 'smile', 'serious']),
+  presentation: z.enum(['neutral', 'feminine', 'masculine']).optional(),
+  age: z.enum(['unspecified', 'child', 'young', 'adult', 'older']).optional(),
+  facialHair: z.enum(['none', 'mustache', 'beard', 'stubble']).optional(),
 });
 export type CharacterPortrait = z.infer<typeof CharacterPortraitSchema>;
 export const CharacterPortraitSuggestionSchema =
@@ -33,7 +45,11 @@ export const CharacterPortraitResultSchema = z.strictObject({
 const portraitDescription = required(300);
 export const CharacterPortraitRequestSchema = z.union([
   z.strictObject({ description: portraitDescription }),
-  z.strictObject({ mode: z.literal('manuscript'), name: required(100) }),
+  z.strictObject({
+    mode: z.literal('manuscript'),
+    name: required(100),
+    role: z.string().trim().max(100).optional(),
+  }),
 ]);
 export const StoryCharacterSchema = z.object({
   name: required(100),
@@ -65,13 +81,7 @@ export const StoryProposalSchema = z.object({
 });
 export const StoryCandidateSchema = z.object({
   direction: required(50),
-  content: StoryProposalSchema.extend({
-    characters: StoryProposalSchema.shape.characters.element
-      .omit({ portrait: true, portraitDescription: true })
-      .array()
-      .min(1)
-      .max(12),
-  }),
+  content: StoryProposalSchema,
 });
 export const StoryProposalCandidatesSchema = z.object({
   candidates: z

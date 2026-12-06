@@ -19,6 +19,7 @@ import {
   canDownloadManuscript,
   hasManuscriptWarnings,
   manuscriptVersionKey,
+  type ManuscriptSelection,
   type ManuscriptSnapshot,
   type ManuscriptVersionOption,
 } from '@storyforge/ai/manuscript-schemas';
@@ -29,9 +30,10 @@ import { downloadManuscript } from './download-manuscript';
 export function ManuscriptWorkspace(
   props: WorkspaceProps & {
     onOpenChapter: (identity: ChapterIdentity) => void;
+    initialSelection?: ManuscriptSelection | null;
   },
 ) {
-  const { projectId } = props;
+  const { projectId, initialSelection } = props;
   const { message } = App.useApp();
   const [versions, setVersions] = useState<ManuscriptVersionOption[]>([]);
   const [selection, setSelection] = useState<ManuscriptVersionOption | null>(
@@ -131,7 +133,14 @@ export function ManuscriptWorkspace(
         if (!current.active || token !== versionSequence.current) return;
         setVersions(options);
         setListError('');
-        if (options[0]) void loadSnapshot(options[0]);
+        const option = initialSelection
+          ? options.find(
+              (item) =>
+                manuscriptVersionKey(item) ===
+                manuscriptVersionKey(initialSelection),
+            )
+          : options[0];
+        if (option) void loadSnapshot(option);
       })
       .catch((error: unknown) => {
         if (current.active && token === versionSequence.current)
@@ -146,7 +155,7 @@ export function ManuscriptWorkspace(
       current.versionController?.abort();
       current.controller?.abort();
     };
-  }, [projectId, loadSnapshot]);
+  }, [projectId, initialSelection, loadSnapshot]);
   const refreshVersions = async () => {
     const current = lifetime.current;
     const token = ++versionSequence.current;

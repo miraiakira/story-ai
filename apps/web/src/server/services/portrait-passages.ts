@@ -1,5 +1,5 @@
 const appearanceTerms =
-  /脸型|圆脸|长脸|方脸|下巴|鹅蛋脸|发型|头发|短发|长发|刘海|侧分|光头|发辫|头顶|眼镜|镜框|眼眶|微笑|抿嘴|板着脸|眉头/g;
+  /脸型|圆脸|长脸|方脸|下巴|鹅蛋脸|发型|头发|短发|长发|刘海|侧分|光头|发辫|头顶|卷发|马尾|眼镜|镜框|胡须|胡茬|络腮胡|微笑|抿嘴|板着脸|眉头|女性|男性|女儿|儿子|母亲|父亲|女士|先生|少女|少年|年长|岁/g;
 
 export function findPortraitPassages(
   chapters: ReadonlyArray<{ chapterNumber: number; body: string }>,

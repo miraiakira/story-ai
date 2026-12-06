@@ -17,7 +17,28 @@ const defaultPortrait: Portrait = {
   eyewear: 'none',
   expression: 'calm',
 };
+const optionalDefaults = {
+  presentation: 'neutral',
+  age: 'unspecified',
+  facialHair: 'none',
+} as const;
 const fields = [
+  {
+    key: 'presentation',
+    label: '性别呈现',
+    choices: { neutral: '中性', feminine: '女性', masculine: '男性' },
+  },
+  {
+    key: 'age',
+    label: '年龄感',
+    choices: {
+      unspecified: '未指定',
+      child: '儿童',
+      young: '青少年',
+      adult: '成年',
+      older: '年长',
+    },
+  },
   {
     key: 'face',
     label: '脸型',
@@ -32,6 +53,19 @@ const fields = [
       fringe: '刘海',
       long: '长发',
       bald: '光头',
+      bob: '齐耳短发',
+      tied: '束发',
+      curly: '卷发',
+    },
+  },
+  {
+    key: 'facialHair',
+    label: '胡须',
+    choices: {
+      none: '无',
+      mustache: '八字胡',
+      beard: '络腮胡',
+      stubble: '胡茬',
     },
   },
   {
@@ -76,7 +110,7 @@ export function PortraitDialog({
     if (pending.current) return;
     const input = CharacterPortraitRequestSchema.safeParse(
       source === 'manuscript'
-        ? { mode: 'manuscript', name: character.name }
+        ? { mode: 'manuscript', name: character.name, role: character.role }
         : { description },
     );
     if (!input.success) return;
@@ -100,7 +134,9 @@ export function PortraitDialog({
           ({ key }) => result.suggestion[key] !== undefined,
         );
         const changed = matched.filter(
-          ({ key }) => result.suggestion[key] !== portrait[key],
+          ({ key }) =>
+            result.suggestion[key] !==
+            { ...optionalDefaults, ...portrait }[key],
         );
         const sourceLabel = result.chapterNumbers.length
           ? `已检查第 ${result.chapterNumbers.join('、')} 章的相关片段。`
@@ -113,7 +149,7 @@ export function PortraitDialog({
         if (changed.length)
           setPortrait((current) => ({ ...current, ...result.suggestion }));
         setSuggestionNote(
-          `${result.provider === 'mock' ? '本次为模拟匹配。' : ''}${sourceLabel}${summary}`,
+          `${result.provider === 'mock' ? '本次为模拟匹配。' : 'DeepSeek 已完成匹配。'}${sourceLabel}${summary}`,
         );
       }
     } catch (error) {
@@ -168,7 +204,7 @@ export function PortraitDialog({
                   aria-label={label}
                   className="w-full"
                   disabled={loading}
-                  value={portrait[key]}
+                  value={{ ...optionalDefaults, ...portrait }[key]}
                   options={Object.entries(choices).map(([value, label]) => ({
                     value,
                     label,
@@ -205,7 +241,7 @@ export function PortraitDialog({
           <Input.TextArea
             rows={2}
             maxLength={300}
-            placeholder="例如：圆脸，短发，戴圆框眼镜，微笑。"
+            placeholder="例如：年轻女性，齐耳短发，戴圆框眼镜，微笑。"
             value={description}
             disabled={loading}
             onChange={(event) => {

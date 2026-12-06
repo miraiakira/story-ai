@@ -119,8 +119,8 @@ export function chapterSource(
       previousChapterNumber: identity.chapterNumber - 1,
       previousTextId: previous.id,
       previousTextVersion: previous.version,
-      excerpt: previous.content.body.slice(-4000),
-      truncated: previous.content.body.length > 4000,
+      excerpt: previous.content.body,
+      truncated: false,
     };
   }
   return ChapterSourceSchema.parse({

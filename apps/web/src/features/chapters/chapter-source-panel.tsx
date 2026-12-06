@@ -48,7 +48,7 @@ export function ChapterSourcePanel({
         <Alert
           type="warning"
           title="上一章正文已更新"
-          description="本章保留当时采用的前文节选及版本，不自动重写。"
+          description="本章保留写作时使用的前文及其版本。"
         />
       )}
       {source && (
@@ -93,7 +93,7 @@ export function ChapterSourcePanel({
                   前章正文 v{source.continuity.previousTextVersion} ·{' '}
                   {source.continuity.truncated
                     ? '截取末尾4000字符'
-                    : '末尾节选，未截断'}
+                    : '完整正文'}
                 </p>
                 <p className="break-all text-xs text-muted">
                   前章正文 ID：{source.continuity.previousTextId}

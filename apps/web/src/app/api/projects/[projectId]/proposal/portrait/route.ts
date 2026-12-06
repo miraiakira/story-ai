@@ -40,7 +40,11 @@ export function POST(request: Request, context: ProjectContext) {
             : '当前大纲还没有已保存正文。可以先手动填写外貌描述。',
           404,
         );
-      source = { name: input.name, passages };
+      source = {
+        name: input.name,
+        ...(input.role && { role: input.role }),
+        passages,
+      };
     }
     const timeout = AbortSignal.timeout(timeoutConfig());
     try {

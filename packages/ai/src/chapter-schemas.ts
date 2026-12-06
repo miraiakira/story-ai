@@ -99,7 +99,7 @@ export const ContinuitySnapshotSchema = z.discriminatedUnion('mode', [
     previousChapterNumber: z.number().int().min(1).max(19),
     previousTextId: z.uuid(),
     previousTextVersion: z.number().int().positive(),
-    excerpt: z.string().min(1).max(4000),
+    excerpt: z.string().min(1).max(12000),
     truncated: z.boolean(),
   }),
 ]);

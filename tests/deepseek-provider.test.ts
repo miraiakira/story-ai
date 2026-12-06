@@ -78,6 +78,29 @@ describe('DeepSeek Provider（真实 SDK + 离线 HTTP 替身）', () => {
       JSON.stringify(source),
     );
   });
+  it('DeepSeek 可组合性别呈现、年龄、发型和胡须，也可省略未知字段', async () => {
+    const suggestion = {
+      presentation: 'masculine',
+      age: 'older',
+      hair: 'curly',
+      facialHair: 'beard',
+    };
+    fetchMock.mockResolvedValueOnce(response(JSON.stringify(suggestion)));
+    await expect(
+      suggestCharacterPortrait(
+        {
+          name: '老陈',
+          role: '年长男性',
+          passages: [
+            { chapterNumber: 1, text: '老陈头发自然卷，留着络腮胡。' },
+          ],
+        },
+        new AbortController().signal,
+      ),
+    ).resolves.toEqual(suggestion);
+    const payload = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(payload.messages[1].content).toContain('年长男性');
+  });
   it('画像建议使用现有 JSON 接口，只接受预设外貌选项', async () => {
     const partial = { hair: 'cropped', eyewear: 'round' };
     fetchMock.mockResolvedValueOnce(response(JSON.stringify(partial)));
@@ -249,6 +272,14 @@ describe('DeepSeek Provider（真实 SDK + 离线 HTTP 替身）', () => {
     expect(body.messages[0].content).toContain('characters');
     expect(body.messages[0].content).toContain('candidates');
     expect(body.messages[0].content).toContain('JSON');
+  });
+  it('新生成的提案必须给每位人物提供画像和外貌设定', async () => {
+    const batch = mockCandidates(brief);
+    batch.candidates[0].content.characters[0].portrait = undefined;
+    fetchMock.mockResolvedValueOnce(response(JSON.stringify(batch)));
+    await expect(
+      createProvider().generate(brief, new AbortController().signal),
+    ).rejects.toThrow('AI_OUTPUT_INVALID');
   });
   it.each(['not-json', JSON.stringify({ title: '缺少字段' })])(
     '拒绝非法输出：%s',

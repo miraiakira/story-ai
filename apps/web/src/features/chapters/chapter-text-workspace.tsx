@@ -330,7 +330,7 @@ export function ChapterTextWorkspace(
         <div className="mt-3 space-y-2 whitespace-pre-wrap">
           <p>{state.chapter.summary}</p>
           <p>核心冲突：{state.chapter.conflict}</p>
-          <p>结尾悬念：{state.chapter.endingHook}</p>
+          <p>章节结尾：{state.chapter.endingHook}</p>
         </div>
       </details>
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(15.5rem,0.72fr)_minmax(0,1.28fr)]">
@@ -431,7 +431,7 @@ export function ChapterTextWorkspace(
             )}
             {request.continuity.mode === 'previous_saved' && (
               <p className="text-sm text-muted">
-                只读取同一大纲版本上一章的末尾最多4000字符，不是全书记忆。若上一章尚未保存，请先保存它，或切换手工背景。
+                读取同一大纲版本的上一章完整正文。若上一章尚未保存，请先保存它，或切换为手工背景。
               </p>
             )}
             {!status.canGenerate && (

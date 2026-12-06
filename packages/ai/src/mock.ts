@@ -48,7 +48,35 @@ export function mockProposal(raw: Brief) {
 
 export function mockCandidates(raw: Brief) {
   const brief = BriefSchema.parse(raw);
-  const base = mockProposal(brief);
+  const proposal = mockProposal(brief);
+  const [lin, chen] = proposal.characters;
+  const characters = [
+    {
+      ...lin,
+      portraitDescription: '成年男性，方脸，短发，戴圆框眼镜，神情沉静。',
+      portrait: {
+        presentation: 'masculine',
+        age: 'adult',
+        face: 'square',
+        hair: 'cropped',
+        eyewear: 'round',
+        expression: 'calm',
+      },
+    },
+    {
+      ...chen,
+      portraitDescription: '成年女性，椭圆脸，齐耳短发，不戴眼镜，神情严肃。',
+      portrait: {
+        presentation: 'feminine',
+        age: 'adult',
+        face: 'oval',
+        hair: 'bob',
+        eyewear: 'none',
+        expression: 'serious',
+      },
+    },
+  ];
+  const base = { ...proposal, characters };
   const idea = brief.storyIdea.slice(0, 180);
   return StoryProposalCandidatesSchema.parse({
     candidates: [
@@ -62,13 +90,13 @@ export function mockCandidates(raw: Brief) {
           theme: `真相值得付出什么代价？${base.theme}`.slice(0, 1000),
           characters: [
             {
-              name: '林舟',
+              ...characters[0],
               role: '追查者',
               motivation:
                 '查清一段被篡改的往事，证明自己曾经相信的人没有背叛。',
             },
             {
-              name: '陈默',
+              ...characters[1],
               role: '知情者',
               motivation: '守住能保护他人、却可能伤害林舟的秘密。',
             },
@@ -106,12 +134,12 @@ export function mockCandidates(raw: Brief) {
           ),
           characters: [
             {
-              name: '林舟',
+              ...characters[0],
               role: '归来者',
               motivation: '希望对方承认过去的伤害，却害怕再次失去联系。',
             },
             {
-              name: '陈默',
+              ...characters[1],
               role: '留下的人',
               motivation: '想共同完成未竟之事，证明关系仍然值得修复。',
             },
