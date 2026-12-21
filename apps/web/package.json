@@ -7,12 +7,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ant-design/nextjs-registry": "^1.1.0",
     "@storyforge/ai": "workspace:*",
     "@storyforge/db": "workspace:*",
     "@ui-sdk/core": "0.1.0-beta.17",
     "@ui-sdk/react": "0.1.0-beta.17",
-    "antd": "^6.0.0",
     "drizzle-orm": "^0.44.0",
     "next": "^16.0.0",
     "react": "^19.2.0",

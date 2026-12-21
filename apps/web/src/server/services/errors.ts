@@ -16,6 +16,7 @@ export type ErrorCode =
   | 'VERSION_CONFLICT'
   | 'AI_CONFIG_ERROR'
   | 'AI_TIMEOUT'
+  | 'GENERATION_CANCELLED'
   | 'AI_PROVIDER_ERROR'
   | 'AI_AUTH_ERROR'
   | 'AI_BALANCE_ERROR'
@@ -26,6 +27,8 @@ export type ErrorCode =
   | 'AI_OUTPUT_INVALID'
   | 'AI_OUTPUT_TRUNCATED'
   | 'GENERATION_RECORD_ERROR'
+  | 'LTX_UNAVAILABLE'
+  | 'LTX_GENERATION_ERROR'
   | 'INTERNAL_ERROR';
 export class AppError extends Error {
   constructor(

@@ -5,6 +5,7 @@ import {
   identityFromSource,
   type ChapterSource,
   type ChapterIdentity,
+  type ChapterParameters,
   type ChapterGenerationRequest,
   type SavedChapterText,
 } from '@storyforge/ai/chapter-schemas';
@@ -49,6 +50,17 @@ export function sourceFromChapterRun(
       '请选择当前章节所属项目的成功正文生成记录',
       400,
     );
+  if (
+    run.inputSnapshot &&
+    typeof run.inputSnapshot === 'object' &&
+    'mode' in run.inputSnapshot &&
+    run.inputSnapshot.mode === 'continuation'
+  )
+    throw new AppError(
+      'CHAPTER_SOURCE_INVALID',
+      '续写片段不能作为整章候选',
+      400,
+    );
   const source = parseStoredChapterSource(run.inputSnapshot);
   if (chapterKey(identityFromSource(source)) !== chapterKey(identity))
     throw new AppError(
@@ -61,7 +73,10 @@ export function sourceFromChapterRun(
 export function chapterSource(
   identity: ChapterIdentity,
   outline: SavedOutline | null,
-  request: ChapterGenerationRequest,
+  request: ChapterParameters & {
+    continuity:
+      ChapterGenerationRequest['continuity'] | { mode: 'outline_only' };
+  },
   previous: SavedChapterText | null,
 ): ChapterSource {
   if (!outline)
@@ -91,7 +106,9 @@ export function chapterSource(
         400,
       );
     continuity = { mode: 'none' };
-  } else if (request.continuity.mode === 'manual')
+  } else if (request.continuity.mode === 'outline_only')
+    continuity = { mode: 'outline_only' };
+  else if (request.continuity.mode === 'manual')
     continuity = { mode: 'manual', text: request.continuity.text };
   else {
     if (identity.chapterNumber === 1)

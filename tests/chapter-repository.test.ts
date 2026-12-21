@@ -75,6 +75,37 @@ const compiled = (condition: unknown) =>
   new PgDialect().sqlToQuery(condition) as { sql: string; params: unknown[] };
 beforeEach(() => vi.clearAllMocks());
 describe('正文Repository：真实SQL构造与事务替身，不验证数据库锁', () => {
+  it('空章节可直接保存人工正文，来源由当前大纲建立', async () => {
+    const manual = {
+      ...row,
+      content: { title: '作者起笔', body: '　　门开了。' },
+    };
+    const { tx, values } = setup(
+      [
+        [{ id: projectId }],
+        [current],
+        [{ id: identity.outlineId, version: 1 }],
+        [{ id: proposal.id }],
+        [current],
+      ],
+      [manual],
+    );
+    const result = await chapterRepository.save(identity, {
+      content: manual.content,
+      expectedVersion: null,
+      source: { mode: 'manual' },
+    });
+    expect(values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceSnapshot: expect.objectContaining({
+          sourceOutlineContent: savedOutline.content,
+        }),
+        content: manual.content,
+      }),
+    );
+    expect(result.text?.content).toEqual(manual.content);
+    expect(tx.insert).toHaveBeenCalledOnce();
+  });
   it('为画像只读取当前作品大纲版本的正式正文', async () => {
     const { queries } = setup([[current], [{ chapterNumber: 1, content }]]);
     await expect(

@@ -29,6 +29,7 @@ import {
 } from '@storyforge/ai/chapter-schemas';
 import { AppError } from '../services/errors';
 import {
+  chapterSource,
   parseStoredChapter,
   parseStoredChapterSource,
   sourceFromChapterRun,
@@ -399,6 +400,7 @@ export const chapterRepository = {
     provider: string,
     model: string,
     source: ChapterSource,
+    mode?: 'continuation',
   ) {
     const inputSnapshot = ChapterSourceSchema.parse(source);
     if (chapterKey(identityFromSource(inputSnapshot)) !== chapterKey(identity))
@@ -415,7 +417,7 @@ export const chapterRepository = {
         status: 'running',
         provider,
         model,
-        inputSnapshot,
+        inputSnapshot: mode ? { mode, source: inputSnapshot } : inputSnapshot,
       })
       .returning({ id: generationRuns.id });
     return row.id;
@@ -435,10 +437,25 @@ export const chapterRepository = {
         if (!existing)
           throw new AppError(
             'CHAPTER_TEXT_NOT_FOUND',
-            '尚无该身份的正式正文，请先采用候选',
+            '尚无该身份的正式正文，请重新加载后保存',
             404,
           );
         source = existing.sourceSnapshot;
+      } else if (input.source.mode === 'manual') {
+        const { outline } = await currentSources(tx, identity.projectId);
+        source = chapterSource(
+          identity,
+          outline,
+          {
+            targetCharacters:
+              outline?.generationInput.targetChapterCharacters ?? 1500,
+            additionalRequirements: '',
+            continuity: {
+              mode: identity.chapterNumber === 1 ? 'none' : 'outline_only',
+            },
+          },
+          null,
+        );
       } else {
         const [run] = await tx
           .select()

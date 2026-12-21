@@ -1,6 +1,14 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, App, Button, Card, Empty, Input, Spin, Tag } from 'antd';
+import { Button, CountedTextarea } from '../../components/ui/controls';
+import {
+  Badge,
+  Card,
+  EmptyState,
+  InlineAlert,
+  WorkspaceLoading,
+} from '../../components/ui/presentation';
+import { toast } from '@ui-sdk/react/toast';
 import { z } from 'zod';
 import {
   BriefSchema,
@@ -16,7 +24,7 @@ import { api, ApiError, errorMessage } from '../../components/api';
 import { ProposalEditor } from './proposal-editor';
 import { ProposalCandidates } from './proposal-candidates';
 import {
-  useDiscardConfirmation,
+  confirmDiscard,
   useWorkspaceStatus,
   type WorkspaceProps,
 } from '../workspace-status';
@@ -31,8 +39,6 @@ const fingerprint = (content: StoryProposal | null, brief: Brief) =>
   JSON.stringify({ content, brief });
 export function StoryWorkspace(props: WorkspaceProps) {
   const { projectId, onSaved } = props;
-  const { message } = App.useApp();
-  const askDiscard = useDiscardConfirmation();
   const [brief, setBrief] = useState<Brief>(emptyBrief);
   const [editor, setEditor] = useState<StoryProposal | null>(null);
   const [editorBrief, setEditorBrief] = useState<Brief>(emptyBrief);
@@ -64,7 +70,6 @@ export function StoryWorkspace(props: WorkspaceProps) {
         ? `提案已保存 · v${saved.version}`
         : '尚无正式提案',
   });
-  const confirmDiscard = () => askDiscard(dirty);
   useEffect(() => {
     active.current = true;
     let cancelled = false;
@@ -134,7 +139,8 @@ export function StoryWorkspace(props: WorkspaceProps) {
     if (!candidate || !selected || busy) return;
     const replacesInput =
       JSON.stringify(brief) !== JSON.stringify(candidate.brief);
-    if ((editorDirty || replacesInput) && !(await confirmDiscard())) return;
+    if ((editorDirty || replacesInput) && !(await confirmDiscard(dirty)))
+      return;
     setEditor(structuredClone(selected.content));
     setEditorBrief(structuredClone(candidate.brief));
     setBrief(structuredClone(candidate.brief));
@@ -174,7 +180,7 @@ export function StoryWorkspace(props: WorkspaceProps) {
       setBaseline(fingerprint(result.content, result.brief));
       setConflict(false);
       onSaved();
-      message.success(`提案已保存 · v${result.version}`);
+      toast.success(`提案已保存 · v${result.version}`);
     } catch (error) {
       if (active.current) {
         setSaveError(errorMessage(error));
@@ -188,21 +194,16 @@ export function StoryWorkspace(props: WorkspaceProps) {
     }
   };
   const reload = async () => {
-    if (!busy && (await confirmDiscard())) {
+    if (!busy && (await confirmDiscard(dirty))) {
       setLoading(true);
       setReloadKey((key) => key + 1);
     }
   };
 
-  if (loading)
-    return (
-      <div className="p-12 text-center">
-        <Spin description="正在读取正式提案…" />
-      </div>
-    );
+  if (loading) return <WorkspaceLoading description="正在读取正式提案…" />;
   if (readError)
     return (
-      <Alert
+      <InlineAlert
         type="error"
         title="读取提案失败"
         description={readError}
@@ -241,7 +242,7 @@ export function StoryWorkspace(props: WorkspaceProps) {
                     }[key]
                   }
                 </span>
-                <Input.TextArea
+                <CountedTextarea
                   value={brief[key]}
                   rows={
                     key === 'storyIdea'
@@ -258,11 +259,8 @@ export function StoryWorkspace(props: WorkspaceProps) {
                       styleRequirements: 1000,
                     }[key]
                   }
-                  showCount
                   disabled={saving}
-                  onChange={(e) =>
-                    setBrief({ ...brief, [key]: e.target.value })
-                  }
+                  onValueChange={(text) => setBrief({ ...brief, [key]: text })}
                 />
               </label>
             ))}
@@ -270,17 +268,16 @@ export function StoryWorkspace(props: WorkspaceProps) {
               提交时固定输入快照。生成后修改这里，不会改变候选稿对应的输入。
             </p>
             {generateError && (
-              <Alert
+              <InlineAlert
                 type="error"
                 title="生成失败"
                 description={generateError}
-                showIcon
               />
             )}
             <Button
-              type="primary"
-              block
-              loading={generating}
+              data-variant="primary"
+              data-block="true"
+              busy={generating}
               disabled={saving}
               onClick={() => void generate()}
             >
@@ -305,23 +302,19 @@ export function StoryWorkspace(props: WorkspaceProps) {
         id="proposal-draft"
         tabIndex={-1}
         className="proposal-draft min-w-0"
-        styles={{ body: { paddingTop: 12 } }}
-        title={
-          <h2 className="font-editorial text-xl font-semibold">正式提案</h2>
-        }
+
+        title="正式提案"
+        headingClassName="font-editorial text-xl"
         extra={
           saved ? (
-            <Tag>v{saved.version}</Tag>
+            <Badge>v{saved.version}</Badge>
           ) : (
             <span className="text-sm text-muted">尚未保存</span>
           )
         }
       >
         {!editor ? (
-          <Empty
-            description="采用候选稿后开始编辑"
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-          />
+          <EmptyState description="采用候选稿后开始编辑" />
         ) : (
           <div>
             <ProposalEditor
@@ -332,7 +325,7 @@ export function StoryWorkspace(props: WorkspaceProps) {
             />
             <div className="proposal-save-bar space-y-3">
               {saveError && (
-                <Alert
+                <InlineAlert
                   type="error"
                   title={
                     conflict
@@ -356,8 +349,8 @@ export function StoryWorkspace(props: WorkspaceProps) {
                   </Button>
                 ) : (
                   <Button
-                    type="primary"
-                    loading={saving}
+                    data-variant="primary"
+                    busy={saving}
                     disabled={generating}
                     onClick={() => void save()}
                   >

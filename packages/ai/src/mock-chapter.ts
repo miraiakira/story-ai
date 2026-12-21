@@ -10,7 +10,8 @@ export function mockChapter(raw: ChapterSource) {
   const [main, companion] = source.sourceProposalContent.characters;
   const voice = companion?.name ?? '门外的人';
   const background =
-    source.continuity.mode === 'none'
+    source.continuity.mode === 'none' ||
+    source.continuity.mode === 'outline_only'
       ? '这是事情开始的那个夜晚。此前的日子仍安稳得近乎寻常，直到那阵敲门声响起。'
       : source.continuity.mode === 'manual'
         ? `来时，${main.name}还反复想着那段背景：“${source.continuity.text.slice(0, 120)}”那些话并未给出答案，却让眼前这扇门有了分量。`

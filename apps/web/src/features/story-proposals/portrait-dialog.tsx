@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Input, Modal, Select } from 'antd';
+import { Textarea } from '@ui-sdk/react/textarea';
+import { Button, ChoiceSelect } from '../../components/ui/controls';
+import { InlineAlert } from '../../components/ui/presentation';
+import { StudioDialog } from '../../components/ui/dialog';
 import {
   CharacterPortraitRequestSchema,
   CharacterPortraitResultSchema,
@@ -161,35 +164,32 @@ export function PortraitDialog({
   };
 
   return (
-    <Modal
-      open
+    <StudioDialog
       title={
         character.name.trim() ? `编辑 ${character.name} 的画像` : '编辑人物画像'
       }
-      onCancel={onClose}
-      footer={[
-        character.portrait && (
+      onClose={onClose}
+      actions={
+        <>
+          {character.portrait && (
+            <Button
+              data-variant="danger"
+              disabled={loading}
+              onClick={() => onApply(undefined)}
+            >
+              移除画像
+            </Button>
+          )}
+          <Button onClick={onClose}>取消</Button>
           <Button
-            key="remove"
-            danger
+            data-variant="primary"
             disabled={loading}
-            onClick={() => onApply(undefined)}
+            onClick={() => onApply(portrait, description.trim() || undefined)}
           >
-            移除画像
+            应用画像
           </Button>
-        ),
-        <Button key="cancel" onClick={onClose}>
-          取消
-        </Button>,
-        <Button
-          key="apply"
-          type="primary"
-          disabled={loading}
-          onClick={() => onApply(portrait, description.trim() || undefined)}
-        >
-          应用画像
-        </Button>,
-      ]}
+        </>
+      }
     >
       <div className="grid grid-cols-1 items-start gap-5 py-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
         <div className="mx-auto w-full max-w-40">
@@ -200,16 +200,16 @@ export function PortraitDialog({
             {fields.map(({ key, label, choices }) => (
               <div key={key} className="min-w-0">
                 <div className="mb-1 text-sm">{label}</div>
-                <Select
-                  aria-label={label}
+                <ChoiceSelect
+                  label={label}
                   className="w-full"
                   disabled={loading}
                   value={{ ...optionalDefaults, ...portrait }[key]}
-                  options={Object.entries(choices).map(([value, label]) => ({
+                  items={Object.entries(choices).map(([value, label]) => ({
                     value,
                     label,
                   }))}
-                  onChange={(value) =>
+                  onValueChange={(value) =>
                     setPortrait((current) => ({ ...current, [key]: value }))
                   }
                 />
@@ -225,7 +225,7 @@ export function PortraitDialog({
         <div className="flex flex-wrap items-center gap-2">
           <Button
             onClick={() => void suggest('manuscript')}
-            loading={loadingSource === 'manuscript'}
+            busy={loadingSource === 'manuscript'}
             disabled={!character.name.trim() || loadingSource === 'description'}
           >
             从正文提取外貌
@@ -238,14 +238,14 @@ export function PortraitDialog({
         </div>
         <label className="block space-y-1">
           <span>外貌描述（可选）</span>
-          <Input.TextArea
+          <Textarea
             rows={2}
             maxLength={300}
             placeholder="例如：年轻女性，齐耳短发，戴圆框眼镜，微笑。"
             value={description}
             disabled={loading}
-            onChange={(event) => {
-              setDescription(event.target.value);
+            onValueChange={(text) => {
+              setDescription(text);
               setSuggestionNote('');
               setSuggestionError('');
             }}
@@ -254,7 +254,7 @@ export function PortraitDialog({
         <div className="flex flex-wrap items-center gap-2">
           <Button
             onClick={() => void suggest('description')}
-            loading={loadingSource === 'description'}
+            busy={loadingSource === 'description'}
             disabled={!description.trim() || loadingSource === 'manuscript'}
           >
             按描述匹配外貌
@@ -269,13 +269,13 @@ export function PortraitDialog({
           </p>
         )}
         {suggestionError && (
-          <Alert
+          <InlineAlert
             type="error"
             title="画像建议生成失败"
             description={suggestionError}
           />
         )}
       </div>
-    </Modal>
+    </StudioDialog>
   );
 }

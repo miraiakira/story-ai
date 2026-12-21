@@ -1,16 +1,14 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Button, Checkbox, ChoiceSelect } from '../../components/ui/controls';
 import {
-  Alert,
-  App,
-  Button,
+  Badge,
   Card,
-  Checkbox,
-  Empty,
-  Select,
-  Spin,
-  Tag,
-} from 'antd';
+  EmptyState,
+  InlineAlert,
+  WorkspaceLoading,
+} from '../../components/ui/presentation';
+import { toast } from '@ui-sdk/react/toast';
 import { z } from 'zod';
 import type { ChapterIdentity } from '@storyforge/ai/chapter-schemas';
 import {
@@ -34,7 +32,6 @@ export function ManuscriptWorkspace(
   },
 ) {
   const { projectId, initialSelection } = props;
-  const { message } = App.useApp();
   const [versions, setVersions] = useState<ManuscriptVersionOption[]>([]);
   const [selection, setSelection] = useState<ManuscriptVersionOption | null>(
     null,
@@ -200,7 +197,7 @@ export function ManuscriptWorkspace(
     try {
       downloadManuscript(snapshot, confirmedPartial, confirmedWarnings);
     } catch (error) {
-      message.error(errorMessage(error));
+      toast.error(errorMessage(error));
     }
   };
   const downloadable =
@@ -215,18 +212,17 @@ export function ManuscriptWorkspace(
             只汇总该版本已保存正文，不含候选或未保存编辑，不从其他版本补章。选择版本即重新读取并清空上次确认。
           </p>
           <div className="flex flex-wrap gap-3">
-            <Select
-              aria-label="整稿大纲版本"
-              className="min-w-0 flex-1"
-              style={{ minWidth: 220 }}
+            <ChoiceSelect
+              label="整稿大纲版本"
+              className="min-w-[min(100%,13.75rem)] flex-1"
               disabled={listing || versions.length === 0 || !!listError}
-              value={selection ? manuscriptVersionKey(selection) : undefined}
+              value={selection ? manuscriptVersionKey(selection) : null}
               placeholder="请选择大纲版本"
-              options={versions.map((option) => ({
+              items={versions.map((option) => ({
                 value: manuscriptVersionKey(option),
                 label: `${option.isCurrent ? '当前' : '旧来源'} · v${option.outlineVersion} · ${option.title} · ${option.savedChapters}/${option.totalChapters}章 · ${option.outlineId.slice(-8)}`,
               }))}
-              onChange={(key) => {
+              onValueChange={(key) => {
                 const option = versions.find(
                   (value) => manuscriptVersionKey(value) === key,
                 );
@@ -249,7 +245,7 @@ export function ManuscriptWorkspace(
             </p>
           )}
           {listError && (
-            <Alert
+            <InlineAlert
               type="error"
               title="大纲版本列表读取失败"
               description={listError}
@@ -264,26 +260,21 @@ export function ManuscriptWorkspace(
             />
           )}
           {!listing && !listError && versions.length === 0 && (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="尚无正式大纲或已保存正文来源，请先在创作区保存大纲"
-            />
+            <EmptyState description="尚无正式大纲或已保存正文来源，请先在创作区保存大纲" />
           )}
         </div>
       </Card>
       {(listing || loading) && (
-        <div className="p-10 text-center">
-          <Spin
-            description={
-              listing
-                ? '正在读取可选来源版本…'
-                : '正在读取同一数据库快照中的整稿…'
-            }
-          />
-        </div>
+        <WorkspaceLoading
+          description={
+            listing
+              ? '正在读取可选来源版本…'
+              : '正在读取同一数据库快照中的整稿…'
+          }
+        />
       )}
       {readError && (
-        <Alert
+        <InlineAlert
           type="error"
           title="整稿读取失败"
           description={`${readError}。本次未生成可下载快照，请重试。`}
@@ -306,9 +297,9 @@ export function ManuscriptWorkspace(
                 : '部分稿 · 阅读快照'
             }
             extra={
-              <Tag color={snapshot.isComplete ? 'green' : 'orange'}>
+              <Badge color={snapshot.isComplete ? 'green' : 'orange'}>
                 {snapshot.savedChapters}/{snapshot.totalChapters}章
-              </Tag>
+              </Badge>
             }
           >
             <div className="space-y-4">
@@ -330,27 +321,27 @@ export function ManuscriptWorkspace(
                 正文共 {snapshot.totalBodyCharacters} 字符（UTF-16，仅统计正文）
               </p>
               {!snapshot.isComplete && (
-                <Alert
+                <InlineAlert
                   type="warning"
                   title={`部分稿：缺少第 ${snapshot.missingChapterNumbers.join('、')} 章`}
                   description="缺章只显示标记，不生成虚构正文，也不从其他大纲版本寻找同号章节。"
                 />
               )}
               {snapshot.outlineOutdated && (
-                <Alert
+                <InlineAlert
                   type="warning"
                   title="旧大纲来源"
                   description="所选大纲已不是当前正式大纲；旧稿内容按其来源快照保留。"
                 />
               )}
               {snapshot.proposalOutdatedChapterNumbers.length > 0 && (
-                <Alert
+                <InlineAlert
                   type="warning"
                   title={`提案来源已更新：第 ${snapshot.proposalOutdatedChapterNumbers.join('、')} 章`}
                 />
               )}
               {snapshot.continuityOutdatedChapterNumbers.length > 0 && (
-                <Alert
+                <InlineAlert
                   type="warning"
                   title={`前文来源已更新：第 ${snapshot.continuityOutdatedChapterNumbers.join('、')} 章`}
                 />
@@ -363,7 +354,7 @@ export function ManuscriptWorkspace(
           <Card title="导出 TXT">
             <div className="space-y-4">
               {snapshot.savedChapters === 0 && (
-                <Alert
+                <InlineAlert
                   type="info"
                   title="至少保存一章正文后才能下载"
                   description="当前可以阅读章节清单，但没有已保存正文可导出。"
@@ -372,9 +363,7 @@ export function ManuscriptWorkspace(
               {!snapshot.isComplete && (
                 <Checkbox
                   checked={confirmedPartial}
-                  onChange={(event) =>
-                    setConfirmedPartial(event.target.checked)
-                  }
+                  onCheckedChange={(checked) => setConfirmedPartial(checked)}
                 >
                   我确认导出包含缺章标记的部分稿
                 </Checkbox>
@@ -383,9 +372,7 @@ export function ManuscriptWorkspace(
                 <div>
                   <Checkbox
                     checked={confirmedWarnings}
-                    onChange={(event) =>
-                      setConfirmedWarnings(event.target.checked)
-                    }
+                    onCheckedChange={(checked) => setConfirmedWarnings(checked)}
                   >
                     我已查看并确认本快照的大纲、提案或前文来源警告，导出中保留说明
                   </Checkbox>
@@ -395,7 +382,7 @@ export function ManuscriptWorkspace(
                 文件名：{snapshot.exportFilename}
               </p>
               <Button
-                type="primary"
+                data-variant="primary"
                 disabled={!downloadable}
                 onClick={download}
               >
@@ -416,7 +403,11 @@ export function ManuscriptWorkspace(
             </div>
           </Card>
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
-            <Card title="章节目录" size="small" className="lg:sticky lg:top-5">
+            <Card
+              title="章节目录"
+              data-size="small"
+              className="lg:sticky lg:top-5"
+            >
               <nav
                 aria-label="整稿章节目录"
                 className="max-h-[70vh] space-y-1 overflow-y-auto"
@@ -439,7 +430,7 @@ export function ManuscriptWorkspace(
                 <article
                   key={chapter.chapterNumber}
                   id={`manuscript-chapter-${chapter.chapterNumber}`}
-                  className="scroll-mt-6 rounded-xl border border-line bg-surface px-5 py-8 md:px-10 md:py-12"
+                  className="studio-reading-chapter scroll-mt-6"
                 >
                   <h3 className="mx-auto mb-3 max-w-[42rem] break-words font-editorial text-2xl font-semibold">
                     第{chapter.chapterNumber}章{' '}
@@ -453,7 +444,7 @@ export function ManuscriptWorkspace(
                       </p>
                       <Button
                         className="mb-6"
-                        size="small"
+                        data-size="small"
                         onClick={() =>
                           props.onOpenChapter({
                             ...snapshot.selection,

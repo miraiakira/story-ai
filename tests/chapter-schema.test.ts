@@ -37,12 +37,15 @@ describe('正文 Schema 与身份', () => {
       }).success,
     ).toBe(false);
   });
-  it('保留段落并规范CRLF，人工短稿可保存但不是合法模型输出', () => {
+  it('人工保存保留首段缩进和空行，并统一换行符', () => {
     const normalized = ChapterContentSchema.parse({
       title: ' 标题 ',
-      body: ' 第一段\r\n\r\n第二段 ',
+      body: '　　第一段\r\n\r第二段 \r\n',
     });
-    expect(normalized).toEqual({ title: '标题', body: '第一段\n\n第二段' });
+    expect(normalized).toEqual({
+      title: '标题',
+      body: '　　第一段\n\n第二段 \n',
+    });
     expect(GeneratedChapterContentSchema.safeParse(normalized).success).toBe(
       false,
     );
@@ -53,7 +56,7 @@ describe('正文 Schema 与身份', () => {
   it.each([
     { title: '', body: '正文' },
     { title: '字'.repeat(101), body: '正文' },
-    { title: '标题', body: ' ' },
+    { title: '标题', body: '　 \r\n\t' },
     { title: '标题', body: '字'.repeat(12001) },
   ])('拒绝空白、超长或非法内容 %#', (input) => {
     expect(ChapterContentSchema.safeParse(input).success).toBe(false);

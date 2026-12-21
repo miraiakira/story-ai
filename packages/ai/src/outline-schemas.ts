@@ -7,19 +7,24 @@ export const OutlineGenerationInputSchema = z.strictObject({
   additionalRequirements: z.string().trim().max(1000).default(''),
   targetChapterCharacters: z.number().int().min(500).max(3000).optional(),
 });
-export const NovelOutlineSchema = z.object({
+const chapterPlan = {
+  requiredEvents: required(600),
+  continuityFacts: required(1000),
+};
+const outlineChapter = z.object({
+  chapterNumber: z.number().int().min(1).max(20),
   title: required(100),
-  synopsis: required(3000),
-  chapters: z
-    .array(
-      z.object({
-        chapterNumber: z.number().int().min(1).max(20),
-        title: required(100),
-        summary: required(2000),
-        conflict: required(1000),
-        endingHook: required(500),
-      }),
-    )
+  summary: required(2000),
+  conflict: required(1000),
+  endingHook: required(500),
+  requiredEvents: z.string().trim().max(600).optional(),
+  continuityFacts: z.string().trim().max(1000).optional(),
+});
+const orderedChapters = <Chapter extends z.ZodType<{ chapterNumber: number }>>(
+  chapter: Chapter,
+) =>
+  z
+    .array(chapter)
     .min(3)
     .max(20)
     .superRefine((chapters, context) => {
@@ -31,8 +36,16 @@ export const NovelOutlineSchema = z.object({
             message: '章节编号必须从1开始连续递增',
           });
       });
-    }),
+    });
+export const NovelOutlineSchema = z.object({
+  title: required(100),
+  synopsis: required(3000),
+  chapters: orderedChapters(outlineChapter),
 });
+export const generatedOutlineForChapterCount = (count: number) =>
+  NovelOutlineSchema.extend({
+    chapters: orderedChapters(outlineChapter.extend(chapterPlan)).length(count),
+  });
 export const outlineForChapterCount = (count: number) =>
   NovelOutlineSchema.refine((outline) => outline.chapters.length === count, {
     path: ['chapters'],

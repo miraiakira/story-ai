@@ -3,7 +3,7 @@ import {
   OutlineGenerationInputSchema,
   OutlineSourceSchema,
   OutlineCandidateSchema,
-  outlineForChapterCount,
+  generatedOutlineForChapterCount,
   type OutlineCandidate,
 } from '@storyforge/ai/outline-schemas';
 import type { OutlineProvider } from '@storyforge/ai/provider';
@@ -67,13 +67,13 @@ export class OutlineGenerationService {
           structuredClone(source),
           signal,
         );
-        const result = outlineForChapterCount(
+        const result = generatedOutlineForChapterCount(
           generationInput.chapterCount,
         ).safeParse(output);
         if (!result.success)
           throw new AppError(
             'AI_OUTPUT_INVALID',
-            '大纲结构、章节数量或编号不符合要求，请重试',
+            '大纲结构、章节数量、编号或写作计划不符合要求，请重试',
             502,
           );
         return result.data;

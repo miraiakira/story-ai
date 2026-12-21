@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Tag } from 'antd';
+import { Badge, InlineAlert } from '../../components/ui/presentation';
 import type {
   ChapterSource,
   ChapterStatus,
@@ -15,37 +15,37 @@ export function ChapterSourcePanel({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        <Tag>来源大纲 v{status.sourceOutlineVersion}</Tag>
-        <Tag>
+        <Badge>来源大纲 v{status.sourceOutlineVersion}</Badge>
+        <Badge>
           当前大纲{' '}
           {status.currentOutlineVersion === null
             ? '不存在'
             : `v${status.currentOutlineVersion}`}
-        </Tag>
-        <Tag>继承提案 v{status.sourceProposalVersion}</Tag>
-        <Tag>
+        </Badge>
+        <Badge>继承提案 v{status.sourceProposalVersion}</Badge>
+        <Badge>
           当前提案{' '}
           {status.currentProposalVersion === null
             ? '不存在'
             : `v${status.currentProposalVersion}`}
-        </Tag>
+        </Badge>
       </div>
       {status.outlineOutdated && (
-        <Alert
+        <InlineAlert
           type="warning"
           title="这是旧大纲来源的章节"
           description="正文和来源快照保留，可以编辑保存；不能基于旧身份重新生成。新版本同号章节是独立的创作空间。"
         />
       )}
       {status.proposalOutdated && (
-        <Alert
+        <InlineAlert
           type="warning"
           title="来源提案已更新"
           description="本章仍使用大纲继承的原提案人物和主题，不混入最新提案内容。"
         />
       )}
       {status.continuityOutdated && (
-        <Alert
+        <InlineAlert
           type="warning"
           title="上一章正文已更新"
           description="本章保留写作时使用的前文及其版本。"
@@ -82,6 +82,8 @@ export function ChapterSourcePanel({
             )}
             {source.continuity.mode === 'none' ? (
               <p>第一章，无前文。</p>
+            ) : source.continuity.mode === 'outline_only' ? (
+              <p>依据章节大纲起稿，未关联上一章正文。</p>
             ) : source.continuity.mode === 'manual' ? (
               <>
                 <p>用户提供的前文/背景（不是已保存正文）：</p>

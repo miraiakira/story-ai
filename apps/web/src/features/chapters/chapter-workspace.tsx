@@ -1,6 +1,13 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Card, Empty, Spin, Tag } from 'antd';
+import { Button, ChoiceSelect } from '../../components/ui/controls';
+import {
+  Badge,
+  Card,
+  EmptyState,
+  InlineAlert,
+  WorkspaceLoading,
+} from '../../components/ui/presentation';
 import {
   ChapterListSchema,
   chapterKey,
@@ -12,7 +19,7 @@ import { StoryFactsSchema, type StoryFact } from '@storyforge/ai/schemas';
 import { api, errorMessage } from '../../components/api';
 import {
   cleanStatus,
-  useDiscardConfirmation,
+  confirmDiscard,
   useWorkspaceStatus,
   type WorkspaceProps,
   type WorkspaceStatus,
@@ -26,7 +33,6 @@ export function ChapterWorkspace(
   },
 ) {
   const { projectId, onSaved, onOpenOutline } = props;
-  const confirmDiscard = useDiscardConfirmation();
   const [list, setList] = useState<ChapterList | null>(null);
   const [selected, setSelected] = useState<ChapterIdentity | null>(null);
   const [loading, setLoading] = useState(true);
@@ -180,13 +186,17 @@ export function ChapterWorkspace(
     setReloadKey((value) => value + 1);
   };
   if (loading)
-    return (
-      <div className="p-12 text-center">
-        <Spin description="正在读取当前章节与旧正文列表…" />
-      </div>
-    );
+    return <WorkspaceLoading description="正在读取当前章节与旧正文列表…" />;
+  const chapterChoices = [
+    ...(list?.currentChapters.map((chapter) => ({ chapter, old: false })) ??
+      []),
+    ...(list?.oldGroups.flatMap((group) =>
+      group.chapters.map((chapter) => ({ chapter, old: true })),
+    ) ?? []),
+  ];
   const choice = (item: ChapterSummary, old: boolean) => (
-    <button
+    <Button
+      data-variant="plain"
       type="button"
       key={chapterKey(item.identity)}
       disabled={childStatus.busy}
@@ -200,14 +210,14 @@ export function ChapterWorkspace(
         {old ? '旧来源' : '当前大纲'} v{item.identity.outlineVersion} · 第
         {item.identity.chapterNumber}章
       </span>
-      <span className="block font-medium">{item.title}</span>
+      <span className="block wrap-anywhere font-medium">{item.title}</span>
       <span className="block text-xs text-muted">
         {item.textVersion === null
           ? '尚无正式正文'
           : `正文 v${item.textVersion}`}
         {item.status.isOutdated ? ' · 来源有更新' : ''}
       </span>
-    </button>
+    </Button>
   );
   return (
     <div className="space-y-6">
@@ -234,7 +244,7 @@ export function ChapterWorkspace(
         </div>
       </div>
       {readError && (
-        <Alert
+        <InlineAlert
           type="error"
           title="章节列表读取失败"
           description={readError}
@@ -246,7 +256,7 @@ export function ChapterWorkspace(
         />
       )}
       {list && !list.currentOutline && (
-        <Alert
+        <InlineAlert
           type="info"
           title="尚无正式小说大纲"
           description="请先生成并保存大纲；如已有旧来源正文，仍可在下方读取和编辑。"
@@ -258,21 +268,39 @@ export function ChapterWorkspace(
         />
       )}
       {list && (
-        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(10.5rem,13rem)_minmax(0,1fr)]">
-          <aside className="space-y-5">
-            <Card title="当前大纲章节" size="small">
+        <div className="studio-chapter-grid grid items-start gap-5">
+          {chapterChoices.length > 0 && (
+            <div className="chapter-picker">
+              <ChoiceSelect
+                label="切换章节"
+                className="w-full"
+                placeholder="选择章节"
+                disabled={childStatus.busy}
+                value={selected ? chapterKey(selected) : null}
+                items={chapterChoices.map(({ chapter, old }) => ({
+                  value: chapterKey(chapter.identity),
+                  label: `${old ? `旧大纲 v${chapter.identity.outlineVersion} · ` : ''}第${chapter.identity.chapterNumber}章 ${chapter.title}`,
+                }))}
+                onValueChange={(key) => {
+                  const item = chapterChoices.find(
+                    ({ chapter }) => chapterKey(chapter.identity) === key,
+                  );
+                  if (item) void select(item.chapter.identity);
+                }}
+              />
+            </div>
+          )}
+          <aside className="chapter-index space-y-4">
+            <Card title="当前大纲章节" data-size="small">
               <nav className="space-y-2" aria-label="当前大纲章节">
                 {list.currentChapters.length ? (
                   list.currentChapters.map((item) => choice(item, false))
                 ) : (
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description="请先保存正式大纲"
-                  />
+                  <EmptyState description="请先保存正式大纲" />
                 )}
               </nav>
             </Card>
-            <Card title="旧大纲来源正文" size="small">
+            <Card title="旧大纲来源正文" data-size="small">
               {!list.oldGroups.length ? (
                 <p className="text-sm text-muted">暂无已保存的旧来源正文</p>
               ) : (
@@ -282,7 +310,7 @@ export function ChapterWorkspace(
                       key={`${group.outlineId}:${group.outlineVersion}`}
                       className="space-y-2"
                     >
-                      <Tag>来源大纲 v{group.outlineVersion}</Tag>
+                      <Badge>来源大纲 v{group.outlineVersion}</Badge>
                       <nav
                         className="space-y-2"
                         aria-label={`旧大纲${group.outlineId}版本${group.outlineVersion}`}
@@ -307,7 +335,7 @@ export function ChapterWorkspace(
                 onSaved={refreshAfterSave}
               />
             ) : (
-              <Empty description="选择章节后开始正文创作" />
+              <EmptyState description="选择章节后开始正文创作" />
             )}
           </div>
         </div>

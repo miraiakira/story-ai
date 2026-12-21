@@ -1,5 +1,11 @@
 'use client';
-import { Alert, Button, Card, Empty, Tag } from 'antd';
+import { Button } from '../../components/ui/controls';
+import {
+  Badge,
+  Card,
+  EmptyState,
+  InlineAlert,
+} from '../../components/ui/presentation';
 import type { Candidate } from '@storyforge/ai/schemas';
 export function ProposalCandidates({
   batch,
@@ -19,23 +25,21 @@ export function ProposalCandidates({
   return (
     <Card title="故事方案">
       {!batch ? (
-        <Empty
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="一次生成三个方向，选择后再采用，不会自动保存"
-        />
+        <EmptyState description="一次生成三个方向，选择后再采用，不会自动保存" />
       ) : (
         <div className="space-y-5">
-          <Tag color={batch.provider === 'mock' ? 'gold' : 'blue'}>
+          <Badge color={batch.provider === 'mock' ? 'gold' : 'blue'}>
             {batch.provider === 'mock'
               ? 'Mock 模拟内容 · 非真实 AI'
               : `真实模型 · ${batch.model}`}
-          </Tag>
+          </Badge>
           <p className="text-sm text-muted">
             先比较三个方向，点击查看完整提案。切换预览不会修改编辑区。
           </p>
           <div className="space-y-3" role="group" aria-label="故事候选方案">
             {batch.candidates.map((item, index) => (
-              <button
+              <Button
+                data-variant="plain"
                 type="button"
                 key={index}
                 aria-pressed={selectedIndex === index}
@@ -51,14 +55,14 @@ export function ProposalCandidates({
                 <p className="whitespace-pre-wrap text-sm text-muted">
                   {item.content.logline}
                 </p>
-              </button>
+              </Button>
             ))}
           </div>
           {!selected ? (
-            <Alert type="info" title="请选择一个方案查看详情" />
+            <InlineAlert type="info" title="请选择一个方案查看详情" />
           ) : (
             <section className="space-y-4 border-t border-line pt-5">
-              <Tag>{selected.direction}</Tag>
+              <Badge>{selected.direction}</Badge>
               <h2 className="text-xl font-semibold">
                 {selected.content.title}
               </h2>
@@ -97,8 +101,8 @@ export function ProposalCandidates({
             </pre>
           </details>
           <Button
-            type="primary"
-            block
+            data-variant="primary"
+            data-block="true"
             disabled={disabled || !selected}
             onClick={onAdopt}
           >

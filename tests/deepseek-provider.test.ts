@@ -226,14 +226,17 @@ describe('DeepSeek Provider（真实 SDK + 离线 HTTP 替身）', () => {
     const body = JSON.parse(String(init?.body));
     expect(body.response_format).toEqual({ type: 'json_object' });
     expect(body.messages[0].content).toContain('endingHook');
+    expect(body.messages[0].content).toContain('requiredEvents');
+    expect(body.messages[0].content).toContain('continuityFacts');
     expect(body.messages[1].content).toContain(source.sourceProposalId);
     expect(body.messages[1].content).toContain('chapterCount');
   });
-  it('真实适配器拒绝章节数错误的JSON，不自动重试', async () => {
+  it.each([
+    outline.chapters.slice(0, 3),
+    outline.chapters.map((chapter) => ({ ...chapter, requiredEvents: '' })),
+  ])('真实适配器拒绝章数错误或缺少必写事件的大纲 %#', async (chapters) => {
     fetchMock.mockResolvedValue(
-      response(
-        JSON.stringify({ ...outline, chapters: outline.chapters.slice(0, 3) }),
-      ),
+      response(JSON.stringify({ ...outline, chapters })),
     );
     await expect(
       createOutlineProvider().generateOutline(

@@ -8,10 +8,10 @@ import {
 const version = z.number().int().min(1).max(2147483646);
 const chapterNumber = z.number().int().min(1).max(20);
 const required = (max: number) => z.string().trim().min(1, '不能为空').max(max);
+export const CHAPTER_BODY_LIMIT = 12000;
 const normalizedBody = z
   .string()
-  .overwrite((value) => value.replace(/\r\n/g, '\n'))
-  .trim();
+  .overwrite((value) => value.replace(/\r\n?/g, '\n'));
 export const ChapterIdentitySchema = z.strictObject({
   projectId: z.uuid(),
   outlineId: z.uuid(),
@@ -81,15 +81,42 @@ export const ChapterCandidateRequestSchema = z.union([
   ChapterRevisionRequestSchema,
   ChapterGenerationRequestSchema,
 ]);
+export const CONTINUATION_BEFORE_LIMIT = 4000;
+export const CONTINUATION_AFTER_LIMIT = 1600;
+export const ChapterContinuationRequestSchema = ChapterParametersSchema.omit({
+  targetCharacters: true,
+}).extend({
+  title: z.string().trim().max(100),
+  before: normalizedBody.max(CONTINUATION_BEFORE_LIMIT),
+  after: normalizedBody.max(CONTINUATION_AFTER_LIMIT),
+  background: z.string().trim().max(4000).optional(),
+});
+export const ChapterContinuationContentSchema = z.strictObject({
+  text: normalizedBody.max(600).refine((text) => text.trim().length > 0),
+});
+export const ChapterContinuationSchema =
+  ChapterContinuationContentSchema.extend({
+    provider: z.string().min(1),
+  });
+export type ChapterContinuationRequest = z.infer<
+  typeof ChapterContinuationRequestSchema
+>;
+export type ChapterContinuation = z.infer<typeof ChapterContinuationSchema>;
 export const ChapterContentSchema = z.strictObject({
   title: required(100),
-  body: normalizedBody.min(1, '正文不能为空').max(12000),
+  body: normalizedBody
+    .max(CHAPTER_BODY_LIMIT)
+    .refine((body) => body.trim().length > 0, '正文不能为空'),
 });
 export const GeneratedChapterContentSchema = ChapterContentSchema.extend({
-  body: normalizedBody.min(200, '生成正文至少200字符').max(12000),
+  body: normalizedBody
+    .trim()
+    .min(200, '生成正文至少200字符')
+    .max(CHAPTER_BODY_LIMIT),
 });
 export const ContinuitySnapshotSchema = z.discriminatedUnion('mode', [
   z.strictObject({ mode: z.literal('none') }),
+  z.strictObject({ mode: z.literal('outline_only') }),
   z.strictObject({
     mode: z.literal('manual'),
     text: z.string().trim().min(10).max(4000),
@@ -99,7 +126,7 @@ export const ContinuitySnapshotSchema = z.discriminatedUnion('mode', [
     previousChapterNumber: z.number().int().min(1).max(19),
     previousTextId: z.uuid(),
     previousTextVersion: z.number().int().positive(),
-    excerpt: z.string().min(1).max(12000),
+    excerpt: z.string().min(1).max(CHAPTER_BODY_LIMIT),
     truncated: z.boolean(),
   }),
 ]);
@@ -205,6 +232,7 @@ export const SaveChapterTextSchema = z
     expectedVersion: z.number().int().min(1).max(2147483646).nullable(),
     source: z.discriminatedUnion('mode', [
       z.strictObject({ mode: z.literal('existing') }),
+      z.strictObject({ mode: z.literal('manual') }),
       z.strictObject({
         mode: z.literal('generation'),
         generationRunId: z.uuid(),
@@ -212,9 +240,12 @@ export const SaveChapterTextSchema = z
     ]),
   })
   .refine(
-    (input) =>
-      input.source.mode !== 'existing' || input.expectedVersion !== null,
-    { path: ['source'], message: '首次保存必须采用成功生成的来源' },
+    ({ source, expectedVersion }) =>
+      source.mode === 'generation' ||
+      (source.mode === 'manual'
+        ? expectedVersion === null
+        : expectedVersion !== null),
+    { path: ['source'], message: '正文保存方式与编辑版本不一致' },
   );
 export const ChapterStatusSchema = z.strictObject({
   currentOutlineId: z.uuid().nullable(),

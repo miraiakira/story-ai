@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
-import { AntdRegistry } from '@ant-design/nextjs-registry';
-import { Providers } from '../components/providers';
+import { OverlayHost } from '@ui-sdk/react/overlays';
 import './globals.css';
 export const metadata: Metadata = {
-  title: 'StoryForge · 小说创作工作台',
-  description: '从故事提案、章节大纲到小说正文与整稿阅读。',
+  title: 'StoryForge · 小说改编工作台',
+  description: '对照小说原文调整分场，再写成可围读的影视剧本。',
 };
 export default function RootLayout({
   children,
@@ -14,9 +13,8 @@ export default function RootLayout({
   return (
     <html lang="zh-CN">
       <body>
-        <AntdRegistry>
-          <Providers>{children}</Providers>
-        </AntdRegistry>
+        {children}
+        <OverlayHost />
       </body>
     </html>
   );

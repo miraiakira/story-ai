@@ -44,19 +44,25 @@ export async function runRecordedGeneration<T>(
   runId: string,
   timeoutMs: number,
   work: (signal: AbortSignal) => Promise<T>,
+  requestSignal?: AbortSignal,
 ): Promise<T> {
   const started = Date.now();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const signal = requestSignal
+    ? AbortSignal.any([controller.signal, requestSignal])
+    : controller.signal;
   let result: T;
   try {
-    result = await work(controller.signal);
-    if (controller.signal.aborted)
-      throw new AppError('AI_TIMEOUT', '生成超时，请稍后重试', 504);
+    signal.throwIfAborted();
+    result = await work(signal);
+    signal.throwIfAborted();
   } catch (error) {
-    const failure = controller.signal.aborted
-      ? new AppError('AI_TIMEOUT', '生成超时，请稍后重试', 504)
-      : classifyFailure(error);
+    const failure = requestSignal?.aborted
+      ? new AppError('GENERATION_CANCELLED', '已取消生成', 499)
+      : controller.signal.aborted
+        ? new AppError('AI_TIMEOUT', '生成超时，请稍后重试', 504)
+        : classifyFailure(error);
     try {
       await recorder.finishRun(
         runId,

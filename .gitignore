@@ -5,4 +5,5 @@ node_modules/
 *.tsbuildinfo
 coverage/
 .quality-runs/
+.storyforge-ltx/
 .DS_Store

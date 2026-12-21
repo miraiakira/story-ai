@@ -1,14 +1,17 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Input, Modal, Spin } from 'antd';
+import { Input } from '@ui-sdk/react/input';
+import { Button, CountedTextarea } from '../../components/ui/controls';
+import { InlineAlert, Loading } from '../../components/ui/presentation';
+import { StudioDialog } from '../../components/ui/dialog';
 import {
   StoryFactInputSchema,
   StoryFactSchema,
   type StoryFact,
 } from '@storyforge/ai/schemas';
 import { ApiError, api, errorMessage } from '../../components/api';
-import { useDiscardConfirmation } from '../workspace-status';
+import { confirmDiscard } from '../workspace-status';
 
 export function StoryFactsLibrary({
   projectId,
@@ -29,7 +32,6 @@ export function StoryFactsLibrary({
   onSaved: (fact: StoryFact) => void;
   onClose: () => void;
 }) {
-  const confirmDiscard = useDiscardConfirmation();
   const [selected, setSelected] = useState<StoryFact | null>(null);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -101,33 +103,29 @@ export function StoryFactsLibrary({
   };
 
   return (
-    <Modal
-      open
+    <StudioDialog
       title="剧情事实库"
-      width={720}
-      onCancel={() => void close()}
-      footer={null}
-      keyboard={!saving}
-      mask={{ closable: !saving }}
-      closable={!saving}
+      wide
+      onClose={() => void close()}
+      closeDisabled={saving}
     >
       <div className="grid gap-4 pt-2 sm:grid-cols-[minmax(10rem,1fr)_minmax(0,1.6fr)]">
         <div className="space-y-3">
           <Button
-            block
+            data-block="true"
             disabled={saving || loading || !!readError}
             onClick={() => void select(null)}
           >
             新增事实
           </Button>
-          {loading && <Spin size="small" description="读取事实库…" />}
+          {loading && <Loading size="small" description="读取事实库…" />}
           {readError && (
-            <Alert
+            <InlineAlert
               type="error"
               title="事实库读取失败"
               description={readError}
               action={
-                <Button size="small" onClick={onReload}>
+                <Button data-size="small" onClick={onReload}>
                   重试
                 </Button>
               }
@@ -141,7 +139,8 @@ export function StoryFactsLibrary({
             className="max-h-72 space-y-1 overflow-y-auto"
           >
             {facts.map((fact) => (
-              <button
+              <Button
+                data-variant="plain"
                 key={fact.id}
                 type="button"
                 disabled={saving || loading}
@@ -153,7 +152,7 @@ export function StoryFactsLibrary({
                 <span className="block truncate text-xs text-muted">
                   {fact.content}
                 </span>
-              </button>
+              </Button>
             ))}
           </nav>
         </div>
@@ -168,7 +167,7 @@ export function StoryFactsLibrary({
             <span>事实标题</span>
             <Input
               value={title}
-              onChange={(event) => setTitle(event.target.value)}
+              onValueChange={(text) => setTitle(text)}
               maxLength={80}
               disabled={saving}
               required
@@ -176,18 +175,17 @@ export function StoryFactsLibrary({
           </label>
           <label className="block space-y-1">
             <span>事实内容</span>
-            <Input.TextArea
+            <CountedTextarea
               value={content}
-              onChange={(event) => setContent(event.target.value)}
+              onValueChange={(text) => setContent(text)}
               rows={5}
               maxLength={600}
-              showCount
               disabled={saving}
               required
             />
           </label>
           {saveError && (
-            <Alert
+            <InlineAlert
               type="error"
               title="事实未保存"
               description={
@@ -202,9 +200,9 @@ export function StoryFactsLibrary({
               关闭
             </Button>
             <Button
-              type="primary"
-              htmlType="submit"
-              loading={saving}
+              data-variant="primary"
+              type="submit"
+              busy={saving}
               disabled={loading || !!readError || conflict || !dirty}
             >
               保存事实
@@ -212,6 +210,6 @@ export function StoryFactsLibrary({
           </div>
         </form>
       </div>
-    </Modal>
+    </StudioDialog>
   );
 }

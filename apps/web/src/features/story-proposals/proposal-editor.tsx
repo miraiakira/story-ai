@@ -1,11 +1,12 @@
 'use client';
 import { useState } from 'react';
-import type { ChangeEvent } from 'react';
-import { Button, Input, Tabs } from 'antd';
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
+import { Input } from '@ui-sdk/react/input';
+import { Textarea } from '@ui-sdk/react/textarea';
+import { Button, CountedTextarea } from '../../components/ui/controls';
 import type { StoryProposal } from '@storyforge/ai/schemas';
 import { CharacterPortrait } from './character-portrait';
 import { PortraitDialog } from './portrait-dialog';
-const { TextArea } = Input;
 export function ProposalEditor({
   projectId,
   value,
@@ -30,8 +31,7 @@ export function ProposalEditor({
       value: value[key],
       maxLength: max,
       disabled,
-      onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-        onChange({ ...value, [key]: event.target.value }),
+      onValueChange: (text: string) => onChange({ ...value, [key]: text }),
     };
     return (
       <label
@@ -42,7 +42,7 @@ export function ProposalEditor({
         {rows === 1 ? (
           <Input {...input} />
         ) : (
-          <TextArea {...input} rows={rows} showCount />
+          <CountedTextarea {...input} rows={rows} />
         )}
       </label>
     );
@@ -98,14 +98,14 @@ export function ProposalEditor({
             <div className="flex flex-wrap gap-2">
               <Button
                 disabled={disabled}
-                size="small"
+                data-size="small"
                 onClick={() => setPortraitIndex(i)}
               >
                 {character.portrait ? '编辑画像' : '添加画像'}
               </Button>
               <Button
                 disabled={disabled || value.characters.length <= 1}
-                size="small"
+                data-size="small"
                 onClick={() =>
                   onChange({
                     ...value,
@@ -130,16 +130,16 @@ export function ProposalEditor({
                     ]
                   }
                 </span>
-                <TextArea
+                <Textarea
                   rows={key === 'motivation' ? 2 : 1}
                   value={character[key]}
                   maxLength={key === 'motivation' ? 1000 : 100}
                   disabled={disabled}
-                  onChange={(e) =>
+                  onValueChange={(text) =>
                     onChange({
                       ...value,
                       characters: value.characters.map((c, n) =>
-                        n === i ? { ...c, [key]: e.target.value } : c,
+                        n === i ? { ...c, [key]: text } : c,
                       ),
                     })
                   }
@@ -164,14 +164,14 @@ export function ProposalEditor({
           {(['title', 'summary'] as const).map((key) => (
             <label key={key} className="block space-y-1">
               <span>{key === 'title' ? '幕标题' : '幕摘要'}</span>
-              <TextArea
+              <Textarea
                 value={act[key]}
                 maxLength={key === 'title' ? 100 : 3000}
                 rows={key === 'title' ? 1 : 4}
                 disabled={disabled}
-                onChange={(e) => {
+                onValueChange={(text) => {
                   const updatedActs = structuredClone(value.acts);
-                  updatedActs[i][key] = e.target.value;
+                  updatedActs[i][key] = text;
                   onChange({ ...value, acts: updatedActs });
                 }}
               />
@@ -183,14 +183,16 @@ export function ProposalEditor({
   );
   return (
     <>
-      <Tabs
-        aria-label="提案编辑分区"
-        items={[
-          { key: 'overview', label: '提案概览', children: overview },
-          { key: 'characters', label: '人物', children: characters },
-          { key: 'acts', label: '三幕结构', children: acts },
-        ]}
-      />
+      <Tabs defaultValue="overview">
+        <TabsList aria-label="提案编辑分区">
+          <TabsTab value="overview">提案概览</TabsTab>
+          <TabsTab value="characters">人物</TabsTab>
+          <TabsTab value="acts">三幕结构</TabsTab>
+        </TabsList>
+        <TabsPanel value="overview">{overview}</TabsPanel>
+        <TabsPanel value="characters">{characters}</TabsPanel>
+        <TabsPanel value="acts">{acts}</TabsPanel>
+      </Tabs>
       {portraitCharacter && (
         <PortraitDialog
           projectId={projectId}

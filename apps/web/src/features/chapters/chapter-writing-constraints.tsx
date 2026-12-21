@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { Input } from 'antd';
+import { CountedTextarea } from '../../components/ui/controls';
 import type { ChapterWritingConstraints } from '@storyforge/ai/chapter-schemas';
 import type { StoryFact } from '@storyforge/ai/schemas';
 import { ChapterReferenceInput } from './chapter-requirements-input';
@@ -80,12 +80,11 @@ export function ChapterWritingConstraintsFields({
           ) : (
             <label key={key} className="block space-y-1.5">
               <span>{label}</span>
-              <Input.TextArea
+              <CountedTextarea
                 value={value?.[key] ?? ''}
-                onChange={(event) => onChange(key, event.target.value)}
+                onValueChange={(text) => onChange(key, text)}
                 rows={2}
                 maxLength={limit}
-                showCount
                 placeholder={placeholder}
                 disabled={disabled}
               />

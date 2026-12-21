@@ -45,7 +45,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('正文Provider：真实SDK和离线HTTP替身', () => {
-  it('把完整前章送给模型，终章要求兑现主线结局', async () => {
+  it('把已保存大纲的写作计划和完整前章送给模型，无需手填本章约束', async () => {
     fetchMock.mockResolvedValue(reply(JSON.stringify(content)));
     const lastChapter = source.sourceOutlineContent.chapters.length;
     const previousBody = '开头的底稿归属。' + '正文。'.repeat(1400);
@@ -57,6 +57,9 @@ describe('正文Provider：真实SDK和离线HTTP替身', () => {
       excerpt: previousBody,
       truncated: false,
     });
+    const plannedChapter = input.sourceOutlineContent.chapters[lastChapter - 1];
+    expect(plannedChapter.requiredEvents).toBeTruthy();
+    expect(plannedChapter.continuityFacts).toBeTruthy();
     await createChapterProvider().generateChapter(
       input,
       new AbortController().signal,
@@ -64,11 +67,17 @@ describe('正文Provider：真实SDK和离线HTTP替身', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
     const payload = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
     expect(payload.messages[0].content).toContain('这是终章');
+    expect(payload.messages[0].content).toContain('已保存前文或手工背景优先');
     expect(payload.messages[0].content).toContain('人物各自掌握的信息');
     const prompt: string = payload.messages[1].content;
-    expect(JSON.parse(prompt.slice(prompt.indexOf('\n') + 1))).toMatchObject({
+    const modelInput = JSON.parse(prompt.slice(prompt.indexOf('\n') + 1));
+    expect(modelInput).toMatchObject({
       continuity: { excerpt: previousBody, truncated: false },
     });
+    expect(modelInput.generationInput.writingConstraints).toBeUndefined();
+    expect(modelInput.sourceOutlineContent.chapters[lastChapter - 1]).toEqual(
+      plannedChapter,
+    );
   });
   it.each([false, true])(
     '新写和改稿均将写作约束传给模型（改稿=%s）',

@@ -14,7 +14,12 @@ export async function api<T>(
 ): Promise<T> {
   const response = await fetch(url, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    headers: {
+      ...(init?.body instanceof FormData
+        ? {}
+        : { 'Content-Type': 'application/json' }),
+      ...init?.headers,
+    },
     cache: 'no-store',
   });
   const body: unknown = await response.json();

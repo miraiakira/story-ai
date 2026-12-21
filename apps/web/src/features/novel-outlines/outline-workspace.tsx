@@ -1,16 +1,18 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
-  App,
   Button,
+  CountedTextarea,
+  IntegerInput,
+} from '../../components/ui/controls';
+import {
+  Badge,
   Card,
-  Empty,
-  Input,
-  InputNumber,
-  Spin,
-  Tag,
-} from 'antd';
+  EmptyState,
+  InlineAlert,
+  WorkspaceLoading,
+} from '../../components/ui/presentation';
+import { toast } from '@ui-sdk/react/toast';
 import {
   OutlineCandidateSchema,
   OutlineGenerationInputSchema,
@@ -25,7 +27,7 @@ import {
 } from '@storyforge/ai/outline-schemas';
 import { api, ApiError, errorMessage } from '../../components/api';
 import {
-  useDiscardConfirmation,
+  confirmDiscard,
   useWorkspaceStatus,
   type WorkspaceProps,
 } from '../workspace-status';
@@ -48,8 +50,6 @@ export function OutlineWorkspace(
   props: WorkspaceProps & { onOpenProposal: () => void },
 ) {
   const { projectId, onSaved, onOpenProposal } = props;
-  const { message } = App.useApp();
-  const confirmDiscard = useDiscardConfirmation();
   const [state, setState] = useState<OutlineState>(emptyState);
   const [input, setInput] = useState<OutlineGenerationInput>(emptyInput);
   const [inputBaseline, setInputBaseline] = useState(
@@ -222,7 +222,7 @@ export function OutlineWorkspace(
       setInputBaseline(JSON.stringify(result.outline.generationInput));
       setConflict(false);
       onSaved();
-      message.success(`大纲已保存 · v${result.outline.version}`);
+      toast.success(`大纲已保存 · v${result.outline.version}`);
     } catch (error) {
       if (active.current) {
         setSaveError(errorMessage(error));
@@ -236,14 +236,10 @@ export function OutlineWorkspace(
     }
   };
   if (loading)
-    return (
-      <div className="p-12 text-center">
-        <Spin description="正在读取大纲及来源版本…" />
-      </div>
-    );
+    return <WorkspaceLoading description="正在读取大纲及来源版本…" />;
   if (readError)
     return (
-      <Alert
+      <InlineAlert
         type="error"
         title="读取大纲失败"
         description={readError}
@@ -259,16 +255,16 @@ export function OutlineWorkspace(
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           当前正式提案：
-          <Tag>
+          <Badge>
             {state.currentProposalVersion === null
               ? '尚未保存'
               : `v${state.currentProposalVersion}`}
-          </Tag>
+          </Badge>
           {state.outline && (
-            <Tag>
+            <Badge>
               正式大纲 v{state.outline.version} · 来源提案 v
               {state.outline.sourceProposalVersion}
-            </Tag>
+            </Badge>
           )}
         </div>
         <Button disabled={busy} onClick={() => void reload()}>
@@ -276,7 +272,7 @@ export function OutlineWorkspace(
         </Button>
       </div>
       {state.currentProposalVersion === null && (
-        <Alert
+        <InlineAlert
           type="info"
           title="请先保存正式故事提案"
           description="大纲只使用服务端已保存的提案，未保存的提案编辑不会参与生成。"
@@ -284,42 +280,38 @@ export function OutlineWorkspace(
         />
       )}
       {state.isOutdated && (
-        <Alert
+        <InlineAlert
           type="warning"
           title="正式大纲的来源提案已更新"
           description={`大纲基于提案 v${state.outline?.sourceProposalVersion}，当前正式提案为 ${state.currentProposalVersion === null ? '不存在' : `v${state.currentProposalVersion}`}。旧大纲已保留，不会自动重新生成或覆盖。`}
         />
       )}
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+      <div className="studio-outline-grid grid grid-cols-1 items-start gap-6">
         <div className="space-y-6">
           <Card title="章节规划">
             <div className="space-y-5">
-              <label className="block space-y-2">
-                <span>章节数（3～20，保存后编辑不增删章节）</span>
-                <InputNumber
-                  className="!w-full"
-                  min={3}
-                  max={20}
-                  precision={0}
-                  value={input.chapterCount}
-                  disabled={saving}
-                  onChange={(value) =>
-                    setInput({ ...input, chapterCount: value ?? 0 })
-                  }
-                />
-              </label>
+              <IntegerInput
+                label="章节数（3～20，保存后编辑不增删章节）"
+                className="w-full"
+                min={3}
+                max={20}
+                value={input.chapterCount}
+                disabled={saving}
+                onValueChange={(value) =>
+                  setInput({ ...input, chapterCount: value ?? 0 })
+                }
+              />
               <label className="block space-y-2">
                 <span>补充要求（选填，最多1000字）</span>
-                <Input.TextArea
+                <CountedTextarea
                   rows={4}
                   maxLength={1000}
-                  showCount
                   value={input.additionalRequirements}
                   disabled={saving}
-                  onChange={(event) =>
+                  onValueChange={(text) =>
                     setInput({
                       ...input,
-                      additionalRequirements: event.target.value,
+                      additionalRequirements: text,
                     })
                   }
                 />
@@ -328,16 +320,16 @@ export function OutlineWorkspace(
                 生成时读取正式提案并固定来源快照。生成只返回候选稿；采用后才能编辑和保存。
               </p>
               {generateError && (
-                <Alert
+                <InlineAlert
                   type="error"
                   title="大纲生成失败"
                   description={generateError}
                 />
               )}
               <Button
-                type="primary"
-                block
-                loading={generating}
+                data-variant="primary"
+                data-block="true"
+                busy={generating}
                 disabled={saving || state.currentProposalVersion === null}
                 onClick={() => void generate()}
               >
@@ -347,23 +339,20 @@ export function OutlineWorkspace(
           </Card>
           <Card title="候选大纲">
             {!candidate ? (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="候选稿不会自动覆盖或保存"
-              />
+              <EmptyState description="候选稿不会自动覆盖或保存" />
             ) : (
               <div className="space-y-4">
-                <Tag color={candidate.provider === 'mock' ? 'gold' : 'blue'}>
+                <Badge color={candidate.provider === 'mock' ? 'gold' : 'blue'}>
                   {candidate.provider === 'mock'
                     ? 'Mock 模拟内容 · 非真实 AI'
                     : `真实模型 · ${candidate.provider} / ${candidate.model}`}
-                </Tag>
-                <Tag>
+                </Badge>
+                <Badge>
                   来源提案 v{candidate.sourceProposalVersion} ·{' '}
                   {candidate.generationInput.chapterCount} 章
-                </Tag>
+                </Badge>
                 {candidate.isOutdated && (
-                  <Alert
+                  <InlineAlert
                     type="warning"
                     title="生成期间正式提案已更新，本候选仍保留原来源"
                   />
@@ -386,12 +375,26 @@ export function OutlineWorkspace(
                     <p className="whitespace-pre-wrap text-muted">
                       冲突：{chapter.conflict}
                     </p>
+                    {chapter.requiredEvents && (
+                      <p className="whitespace-pre-wrap">
+                        本章必写事件：{chapter.requiredEvents}
+                      </p>
+                    )}
+                    {chapter.continuityFacts && (
+                      <p className="whitespace-pre-wrap">
+                        章首需要延续的事实：{chapter.continuityFacts}
+                      </p>
+                    )}
                     <p className="whitespace-pre-wrap text-muted">
                       章节结尾：{chapter.endingHook}
                     </p>
                   </section>
                 ))}
-                <Button block disabled={busy} onClick={() => void adopt()}>
+                <Button
+                  data-block="true"
+                  disabled={busy}
+                  onClick={() => void adopt()}
+                >
                   采用候选大纲到编辑区
                 </Button>
               </div>
@@ -400,16 +403,13 @@ export function OutlineWorkspace(
         </div>
         <Card
           title="大纲编辑"
-          extra={state.outline && <Tag>v{state.outline.version}</Tag>}
+          extra={state.outline && <Badge>v{state.outline.version}</Badge>}
         >
           {!editor ? (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="暂无正式大纲，生成并采用候选稿后开始编辑"
-            />
+            <EmptyState description="暂无正式大纲，生成并采用候选稿后开始编辑" />
           ) : (
             <div className="space-y-5">
-              <Alert
+              <InlineAlert
                 type={sourceOutdated ? 'warning' : 'info'}
                 title={`编辑稿来源：提案 v${editorSource?.sourceProposalVersion} · 当前正式提案 ${state.currentProposalVersion === null ? '未保存' : `v${state.currentProposalVersion}`}`}
                 description={
@@ -426,7 +426,7 @@ export function OutlineWorkspace(
                 disabled={saving}
               />
               {saveError && (
-                <Alert
+                <InlineAlert
                   type="error"
                   title={
                     conflict
@@ -442,9 +442,9 @@ export function OutlineWorkspace(
                 </Button>
               )}
               <Button
-                type="primary"
-                block
-                loading={saving}
+                data-variant="primary"
+                data-block="true"
+                busy={saving}
                 disabled={generating || conflict}
                 onClick={() => void save()}
               >

@@ -1,13 +1,13 @@
 import {
   OutlineSourceSchema,
-  outlineForChapterCount,
+  generatedOutlineForChapterCount,
   type OutlineSource,
 } from './outline-schemas';
 export function mockOutline(raw: OutlineSource) {
   const source = OutlineSourceSchema.parse(raw);
   const { sourceProposalContent: proposal, generationInput: input } = source;
   const protagonist = proposal.characters[0];
-  return outlineForChapterCount(input.chapterCount).parse({
+  return generatedOutlineForChapterCount(input.chapterCount).parse({
     title: `${proposal.title}·章节大纲`.slice(0, 100),
     synopsis: `${proposal.logline}\n主题：${proposal.theme}`.slice(0, 3000),
     chapters: Array.from({ length: input.chapterCount }, (_, index) => {
@@ -24,6 +24,9 @@ export function mockOutline(raw: OutlineSource) {
             2000,
           ),
         conflict: `${protagonist.name}的愿望“${protagonist.motivation.slice(0, 600)}”受到新的阻碍，必须作出改变。`,
+        requiredEvents: act.summary.slice(0, 600),
+        continuityFacts:
+          `${protagonist.name}的动机：${protagonist.motivation}`.slice(0, 1000),
         endingHook:
           index === input.chapterCount - 1
             ? '核心选择落定，留下人物改变后的余韵。'

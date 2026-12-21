@@ -8,7 +8,9 @@
     "./provider": "./src/provider.ts",
     "./outline-schemas": "./src/outline-schemas.ts",
     "./chapter-schemas": "./src/chapter-schemas.ts",
-    "./manuscript-schemas": "./src/manuscript-schemas.ts"
+    "./manuscript-schemas": "./src/manuscript-schemas.ts",
+    "./screenplay-schemas": "./src/screenplay-schemas.ts",
+    "./screenplay-sample": "./src/screenplay-sample.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

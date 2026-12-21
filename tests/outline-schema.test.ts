@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   NovelOutlineSchema,
   OutlineGenerationInputSchema,
+  generatedOutlineForChapterCount,
   outlineForChapterCount,
   SaveOutlineSchema,
 } from '../packages/ai/src/outline-schemas';
@@ -41,6 +42,26 @@ describe('小说大纲统一 Schema', () => {
   });
   it('生成结果必须与请求章数一致', () => {
     expect(outlineForChapterCount(6).safeParse(outline).success).toBe(false);
+  });
+  it('旧大纲无需写作计划即可保存，新生成的每章必须规划事件和衔接', () => {
+    const legacy = {
+      ...outline,
+      chapters: outline.chapters.map((chapter) => ({
+        chapterNumber: chapter.chapterNumber,
+        title: chapter.title,
+        summary: chapter.summary,
+        conflict: chapter.conflict,
+        endingHook: chapter.endingHook,
+      })),
+    };
+    expect(NovelOutlineSchema.parse(legacy)).toEqual(legacy);
+    const generated = generatedOutlineForChapterCount(parameters.chapterCount);
+    expect(generated.safeParse(legacy).success).toBe(false);
+    expect(generated.parse(outline)).toEqual(outline);
+
+    const incomplete = structuredClone(outline);
+    incomplete.chapters[1].continuityFacts = '  ';
+    expect(generated.safeParse(incomplete).success).toBe(false);
   });
   it('生成输入不接受客户端提案快照，首次保存不允许沿用不存在的来源', () => {
     expect(

@@ -1,7 +1,19 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Card, Input, InputNumber, Progress, Spin } from 'antd';
+import { Input } from '@ui-sdk/react/input';
+import { Textarea } from '@ui-sdk/react/textarea';
+import {
+  Button,
+  ChapterProgress,
+  CountedTextarea,
+  IntegerInput,
+} from '../../components/ui/controls';
+import {
+  Card,
+  InlineAlert,
+  WorkspaceLoading,
+} from '../../components/ui/presentation';
 import type { ManuscriptSelection } from '@storyforge/ai/manuscript-schemas';
 import { errorMessage } from '../../components/api';
 import { useWorkspaceStatus, type WorkspaceProps } from '../workspace-status';
@@ -139,15 +151,10 @@ export function DraftWorkspace(
     }
   }
 
-  if (loading)
-    return (
-      <div className="p-12 text-center">
-        <Spin description="正在读取成稿进度…" />
-      </div>
-    );
+  if (loading) return <WorkspaceLoading description="正在读取成稿进度…" />;
   if (readError)
     return (
-      <Alert
+      <InlineAlert
         type="error"
         title="读取成稿进度失败"
         description={readError}
@@ -185,15 +192,14 @@ export function DraftWorkspace(
           <>
             <label className="block space-y-2">
               <span>故事创意</span>
-              <Input.TextArea
+              <CountedTextarea
                 rows={5}
-                showCount
                 maxLength={2000}
                 disabled={busy}
                 placeholder="至少 10 字。写下你想看的主角、困境或转折。"
                 value={options.storyIdea}
-                onChange={(event) =>
-                  setOptions({ ...options, storyIdea: event.target.value })
+                onValueChange={(text) =>
+                  setOptions({ ...options, storyIdea: text })
                 }
               />
             </label>
@@ -203,22 +209,22 @@ export function DraftWorkspace(
                 maxLength={50}
                 disabled={busy}
                 value={options.genre}
-                onChange={(event) =>
-                  setOptions({ ...options, genre: event.target.value })
+                onValueChange={(text) =>
+                  setOptions({ ...options, genre: text })
                 }
               />
             </label>
             <label className="block space-y-2">
               <span>风格要求（选填）</span>
-              <Input.TextArea
+              <Textarea
                 rows={2}
                 maxLength={1000}
                 disabled={busy}
                 value={options.styleRequirements}
-                onChange={(event) =>
+                onValueChange={(text) =>
                   setOptions({
                     ...options,
-                    styleRequirements: event.target.value,
+                    styleRequirements: text,
                   })
                 }
               />
@@ -228,34 +234,28 @@ export function DraftWorkspace(
         {!complete && (!outline || savedTarget === undefined) && (
           <div className="flex flex-wrap gap-4">
             {!outline && (
-              <label className="space-y-2">
-                <span className="block">章数</span>
-                <InputNumber
-                  min={3}
-                  max={20}
-                  precision={0}
-                  disabled={busy}
-                  value={options.chapterCount}
-                  onChange={(chapterCount) =>
-                    setOptions({ ...options, chapterCount })
-                  }
-                />
-              </label>
+              <IntegerInput
+                label="章数"
+                min={3}
+                max={20}
+                disabled={busy}
+                value={options.chapterCount}
+                onValueChange={(chapterCount) =>
+                  setOptions({ ...options, chapterCount })
+                }
+              />
             )}
             {savedTarget === undefined && (
-              <label className="space-y-2">
-                <span className="block">每章目标字符数</span>
-                <InputNumber
-                  min={500}
-                  max={3000}
-                  precision={0}
-                  disabled={busy}
-                  value={options.targetCharacters}
-                  onChange={(targetCharacters) =>
-                    setOptions({ ...options, targetCharacters })
-                  }
-                />
-              </label>
+              <IntegerInput
+                label="每章目标字符数"
+                min={500}
+                max={3000}
+                disabled={busy}
+                value={options.targetCharacters}
+                onValueChange={(targetCharacters) =>
+                  setOptions({ ...options, targetCharacters })
+                }
+              />
             )}
           </div>
         )}
@@ -272,25 +272,22 @@ export function DraftWorkspace(
                 : (progress?.label ?? '正在检查已有进度')}
             </p>
             {progress && (
-              <Progress
-                percent={Math.floor((100 * progress.saved) / progress.total)}
-                format={() => `${progress.saved}/${progress.total} 章`}
-              />
+              <ChapterProgress saved={progress.saved} total={progress.total} />
             )}
           </div>
         )}
         {paused && !busy && !complete && (
-          <Alert type="info" title="已暂停，已保存的章节可以继续接写" />
+          <InlineAlert type="info" title="已暂停，已保存的章节可以继续接写" />
         )}
         {runError && !busy && (
-          <Alert
+          <InlineAlert
             type="error"
             title="成稿已中断"
             description={`${runError} 再次开始会从已有进度继续。`}
           />
         )}
         {setup?.outdated && !complete && (
-          <Alert
+          <InlineAlert
             type="warning"
             title="提案已更新，请先确认大纲"
             action={<Button onClick={onOpenOutline}>打开小说大纲</Button>}
@@ -298,9 +295,9 @@ export function DraftWorkspace(
         )}
         <div className="flex flex-wrap gap-3">
           <Button
-            type="primary"
-            htmlType="submit"
-            loading={busy}
+            data-variant="primary"
+            type="submit"
+            busy={busy}
             disabled={!isReady}
           >
             {complete

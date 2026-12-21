@@ -1,6 +1,17 @@
 'use client';
-import { Input } from 'antd';
+import { Input } from '@ui-sdk/react/input';
+import { CountedTextarea } from '../../components/ui/controls';
 import type { NovelOutline } from '@storyforge/ai/outline-schemas';
+
+const chapterFields = [
+  { key: 'title', label: '章节标题', rows: 1, limit: 100 },
+  { key: 'summary', label: '章节摘要', rows: 4, limit: 2000 },
+  { key: 'conflict', label: '核心冲突', rows: 2, limit: 1000 },
+  { key: 'requiredEvents', label: '本章必写事件', rows: 2, limit: 600 },
+  { key: 'continuityFacts', label: '章首需要延续的事实', rows: 2, limit: 1000 },
+  { key: 'endingHook', label: '章节结尾', rows: 2, limit: 500 },
+] as const;
+
 export function OutlineEditor({
   value,
   onChange,
@@ -18,22 +29,17 @@ export function OutlineEditor({
           value={value.title}
           maxLength={100}
           disabled={disabled}
-          onChange={(event) =>
-            onChange({ ...value, title: event.target.value })
-          }
+          onValueChange={(text) => onChange({ ...value, title: text })}
         />
       </label>
       <label className="block space-y-2">
         <span>整体梗概（最多3000字）</span>
-        <Input.TextArea
+        <CountedTextarea
           value={value.synopsis}
           rows={5}
           maxLength={3000}
-          showCount
           disabled={disabled}
-          onChange={(event) =>
-            onChange({ ...value, synopsis: event.target.value })
-          }
+          onValueChange={(text) => onChange({ ...value, synopsis: text })}
         />
       </label>
       {value.chapters.map((chapter, index) => (
@@ -42,46 +48,25 @@ export function OutlineEditor({
           className="space-y-4 rounded-xl border border-line bg-paper p-4"
         >
           <h3 className="font-semibold">第 {chapter.chapterNumber} 章</h3>
-          {(['title', 'summary', 'conflict', 'endingHook'] as const).map(
-            (field) => (
-              <label key={field} className="block space-y-2">
-                <span>
-                  {
-                    {
-                      title: '章节标题',
-                      summary: '章节摘要',
-                      conflict: '核心冲突',
-                      endingHook: '章节结尾',
-                    }[field]
-                  }
-                </span>
-                <Input.TextArea
-                  rows={field === 'summary' ? 4 : field === 'title' ? 1 : 2}
-                  maxLength={
-                    {
-                      title: 100,
-                      summary: 2000,
-                      conflict: 1000,
-                      endingHook: 500,
-                    }[field]
-                  }
-                  value={chapter[field]}
-                  showCount
-                  disabled={disabled}
-                  onChange={(event) =>
-                    onChange({
-                      ...value,
-                      chapters: value.chapters.map((item, n) =>
-                        n === index
-                          ? { ...item, [field]: event.target.value }
-                          : item,
-                      ),
-                    })
-                  }
-                />
-              </label>
-            ),
-          )}
+          {chapterFields.map(({ key, label, rows, limit }) => (
+            <label key={key} className="block space-y-2">
+              <span>{label}</span>
+              <CountedTextarea
+                rows={rows}
+                maxLength={limit}
+                value={chapter[key] ?? ''}
+                disabled={disabled}
+                onValueChange={(text) =>
+                  onChange({
+                    ...value,
+                    chapters: value.chapters.map((item, n) =>
+                      n === index ? { ...item, [key]: text } : item,
+                    ),
+                  })
+                }
+              />
+            </label>
+          ))}
         </section>
       ))}
     </div>

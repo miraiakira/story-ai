@@ -1,6 +1,22 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, App, Button, Segmented, Spin } from 'antd';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import {
+  Drawer,
+  DrawerBackdrop,
+  DrawerClose,
+  DrawerContent,
+  DrawerTitle,
+  DrawerTrigger,
+} from '@ui-sdk/react/drawer';
+import { Button } from './ui/controls';
+import { InlineAlert, WorkspaceLoading } from './ui/presentation';
+import { toast } from '@ui-sdk/react/toast';
 import { z } from 'zod';
 import type { ChapterIdentity } from '@storyforge/ai/chapter-schemas';
 import type { ManuscriptSelection } from '@storyforge/ai/manuscript-schemas';
@@ -11,6 +27,7 @@ import {
 } from '@storyforge/ai/schemas';
 import { api, errorMessage } from './api';
 import { ProjectDialog } from '../features/projects/project-dialog';
+import { ProjectLibrary } from '../features/projects/project-library';
 import { StoryWorkspace } from '../features/story-proposals/story-workspace';
 import { OutlineWorkspace } from '../features/novel-outlines/outline-workspace';
 import { ChapterWorkspace } from '../features/chapters/chapter-workspace';
@@ -18,20 +35,25 @@ import { ManuscriptWorkspace } from '../features/manuscript/manuscript-workspace
 import { DraftWorkspace } from '../features/manuscript/draft-workspace';
 import {
   cleanStatus,
-  useDiscardConfirmation,
+  confirmDiscard,
   type WorkspaceStatus,
 } from '../features/workspace-status';
-
-type Area = 'draft' | 'story' | 'outline' | 'chapter' | 'manuscript';
+import {
+  WorkspaceIcon,
+  WorkspaceNavigation,
+  workspaceAreas,
+  type Area,
+} from './workspace-navigation';
 
 export function Workspace() {
-  const { message } = App.useApp();
-  const confirmDiscard = useDiscardConfirmation();
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState<Project | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [area, setArea] = useState<Area>('draft');
   const [session, setSession] = useState(0);
+  const [navigationOpen, setNavigationOpen] = useState(false);
+  const contentScroll = useRef<HTMLDivElement>(null);
+  const confirmingNavigation = useRef(false);
   const [chapterDestination, setChapterDestination] =
     useState<ChapterIdentity | null>(null);
   const [manuscriptDestination, setManuscriptDestination] =
@@ -50,6 +72,9 @@ export function Workspace() {
   const listEpoch = useRef(0);
   const projectEpoch = useRef(0);
   const busy = loading || projectSaving || (project !== null && status.busy);
+  useLayoutEffect(() => {
+    if (contentScroll.current) contentScroll.current.scrollTop = 0;
+  }, [session]);
   const refreshList = useCallback(() => {
     const token = ++listEpoch.current;
     return api('/api/projects', z.array(ProjectSchema))
@@ -118,16 +143,46 @@ export function Workspace() {
       if (token === projectEpoch.current) setLoading(false);
     }
   };
+  const allowNavigation = async () => {
+    if (busy || confirmingNavigation.current) return false;
+    if (!status.dirty) return true;
+    confirmingNavigation.current = true;
+    try {
+      return await confirmDiscard(true);
+    } finally {
+      confirmingNavigation.current = false;
+    }
+  };
+  const openLibrary = async () => {
+    if (activeId !== null) {
+      if (!(await allowNavigation())) return;
+      ++projectEpoch.current;
+      newSession();
+      setActiveId(null);
+      setProject(null);
+      setArea('draft');
+      setReadError('');
+      setChapterDestination(null);
+      setManuscriptDestination(null);
+    }
+    setNavigationOpen(false);
+  };
   const switchProject = async (id: string) => {
-    if (busy || activeId === id) return;
-    if (await confirmDiscard(status.dirty)) await load(id);
+    if (activeId === id) {
+      setNavigationOpen(false);
+    } else if (await allowNavigation()) {
+      setNavigationOpen(false);
+      await load(id);
+    }
   };
   const switchArea = async (
     next: Area,
     destination: ChapterIdentity | null = null,
   ) => {
-    if (busy || next === area) return;
-    if (await confirmDiscard(status.dirty)) {
+    if (next === area) {
+      setNavigationOpen(false);
+    } else if (await allowNavigation()) {
+      setNavigationOpen(false);
       newSession();
       setChapterDestination(destination);
       setManuscriptDestination(null);
@@ -161,14 +216,19 @@ export function Workspace() {
       );
       if (projectDialog === 'edit') setProject(result);
       else {
+        newSession();
+        setActiveId(result.id);
+        setProject(result);
         setArea('draft');
-        await load(result.id);
+        setReadError('');
+        setChapterDestination(null);
+        setManuscriptDestination(null);
       }
       setProjectDialog(null);
       onSaved();
-      message.success('作品已保存');
+      toast.success('作品已保存');
     } catch (error) {
-      message.error(errorMessage(error));
+      toast.error(errorMessage(error));
     } finally {
       projectSaveLock.current = false;
       setProjectSaving(false);
@@ -180,190 +240,204 @@ export function Workspace() {
     reportStatus,
     onSaved,
   };
+  const displayProject = project ?? projects.find(({ id }) => id === activeId);
+  const currentArea = workspaceAreas.find(({ value }) => value === area);
+  const createProject = () => {
+    setNavigationOpen(false);
+    setProjectDialog('create');
+  };
+  const sidebar = (
+    <WorkspaceNavigation
+      projects={projects}
+      projectId={activeId}
+      area={area}
+      busy={busy}
+      onLibrary={() => void openLibrary()}
+      onCreate={createProject}
+      onProject={(id) => void switchProject(id)}
+      onArea={(next) => void switchArea(next)}
+    />
+  );
+
   return (
-    <div className="studio">
-      <div className="studio-shell">
-        <aside className="studio-library">
-          <header className="studio-brand">
+    <Drawer open={navigationOpen} onOpenChange={setNavigationOpen} side="start">
+      <div className="studio studio-shell">
+        <aside className="studio-sidebar" aria-label="工作台导航">
+          <div className="studio-brand">
             <span className="studio-mark" aria-hidden="true">
               S
             </span>
-            <div>
-              <div className="studio-wordmark">StoryForge</div>
-              <div className="studio-brand-caption">小说创作工作台</div>
-            </div>
-          </header>
-          <div className="studio-library-heading">
-            <h2>我的作品</h2>
-            <Button
-              type="text"
-              size="small"
-              className="studio-add-project"
-              disabled={busy}
-              onClick={() => setProjectDialog('create')}
-            >
-              ＋ 新建
-            </Button>
+            <span>StoryForge</span>
           </div>
-          {listLoading && <Spin size="small" description="正在读取作品…" />}
-          {listError && (
-            <Alert
-              type="error"
-              title="作品列表读取失败"
-              description={listError}
-              action={<Button onClick={onSaved}>重试</Button>}
-            />
-          )}
-          {!listLoading && !listError && projects.length === 0 && (
-            <p className="studio-library-empty">还没有作品</p>
-          )}
-          <nav className="studio-projects" aria-label="作品列表">
-            {projects.map((p) => (
-              <button
-                type="button"
-                key={p.id}
-                disabled={busy}
-                aria-pressed={activeId === p.id}
-                onClick={() => void switchProject(p.id)}
-                className="studio-project"
-              >
-                <span className="studio-project-cover" aria-hidden="true">
-                  {Array.from(p.title)[0]}
-                </span>
-                <div className="min-w-0">
-                  <div className="truncate font-medium" title={p.title}>
-                    {p.title}
-                  </div>
-                  {p.description && (
-                    <div className="studio-project-description truncate">
-                      {p.description}
-                    </div>
-                  )}
-                </div>
-              </button>
-            ))}
-          </nav>
+          {sidebar}
         </aside>
+
         <main className="studio-main">
-          {loading ? (
-            <div className="p-16 text-center">
-              <Spin description="正在读取作品…" />
-            </div>
-          ) : readError ? (
-            <Alert
-              type="error"
-              title="读取作品失败"
-              description={readError}
-              action={
-                <Button onClick={() => activeId && void load(activeId)}>
-                  重新加载
-                </Button>
-              }
-            />
-          ) : !project ? (
-            <div className="studio-welcome">
-              <div className="studio-welcome-copy">
-                <h1>{projects.length ? '打开一本小说' : '写你的第一部小说'}</h1>
-                <p>
-                  {projects.length
-                    ? '从作品列表选择一本小说，继续创作。'
-                    : '输入一个创意，生成一部可以从头读到结局的小说初稿。'}
-                </p>
-                <Button
-                  type="primary"
-                  size="large"
-                  disabled={busy}
-                  onClick={() => setProjectDialog('create')}
-                >
-                  创建作品
-                </Button>
-              </div>
-              <div className="studio-book" aria-hidden="true">
-                <div className="studio-book-cover">
-                  <span>S</span>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="studio-content">
-              <header className="studio-project-header">
-                <div className="min-w-0">
-                  <h1>{project.title}</h1>
-                  {project.description && (
-                    <p className="studio-project-summary">
-                      {project.description}
-                    </p>
-                  )}
-                </div>
-                <div className="studio-project-actions">
-                  <span
-                    className="studio-status"
-                    data-dirty={status.dirty}
-                    role="status"
-                  >
-                    {status.label}
-                  </span>
-                  <Button
-                    disabled={busy}
-                    onClick={() => setProjectDialog('edit')}
-                  >
-                    编辑作品信息
-                  </Button>
-                </div>
-              </header>
-              <div className="studio-workflow">
-                <Segmented<Area>
-                  className="studio-workflow-control"
-                  aria-label="创作工作区"
-                  value={area}
-                  disabled={busy}
-                  options={[
-                    { label: '一键成稿', value: 'draft' },
-                    { label: '故事提案', value: 'story' },
-                    { label: '小说大纲', value: 'outline' },
-                    { label: '小说正文', value: 'chapter' },
-                    { label: '整稿阅读', value: 'manuscript' },
-                  ]}
-                  onChange={(value) => void switchArea(value)}
-                />
-              </div>
-              {area === 'draft' ? (
-                <DraftWorkspace
-                  key={`draft:${session}`}
-                  {...childProps}
-                  projectDescription={project.description}
-                  onOpenManuscript={openDraftResult}
-                  onOpenOutline={() => void switchArea('outline')}
-                />
-              ) : area === 'story' ? (
-                <StoryWorkspace key={`story:${session}`} {...childProps} />
-              ) : area === 'outline' ? (
-                <OutlineWorkspace
-                  key={`outline:${session}`}
-                  {...childProps}
-                  onOpenProposal={() => void switchArea('story')}
-                />
-              ) : area === 'chapter' ? (
-                <ChapterWorkspace
-                  key={`chapter:${session}`}
-                  {...childProps}
-                  initialChapter={chapterDestination}
-                  onOpenOutline={() => void switchArea('outline')}
-                />
+          <header className="studio-topbar">
+            <div className="studio-breadcrumb">
+              <DrawerTrigger
+                className="studio-icon-button studio-mobile-trigger"
+                aria-label="打开导航"
+              >
+                <WorkspaceIcon name="sidebar" />
+              </DrawerTrigger>
+              {activeId === null ? (
+                <span className="studio-breadcrumb-current">
+                  <WorkspaceIcon name="library" /> 作品库
+                </span>
               ) : (
-                <ManuscriptWorkspace
-                  key={`manuscript:${session}`}
-                  {...childProps}
-                  initialSelection={manuscriptDestination}
-                  onOpenChapter={(identity) =>
-                    void switchArea('chapter', identity)
-                  }
-                />
+                <>
+                  <Button
+                    data-variant="plain"
+                    className="studio-breadcrumb-home"
+                    aria-label="返回作品库"
+                    disabled={busy}
+                    onClick={() => void openLibrary()}
+                  >
+                    <WorkspaceIcon name="library" /> 作品库
+                  </Button>
+                  <span className="studio-breadcrumb-slash" aria-hidden="true">
+                    /
+                  </span>
+                  <span className="studio-breadcrumb-project truncate">
+                    {displayProject?.title ?? '作品'}
+                  </span>
+                  <span className="studio-breadcrumb-slash" aria-hidden="true">
+                    /
+                  </span>
+                  <span
+                    className="studio-breadcrumb-current"
+                    aria-current="page"
+                  >
+                    {currentArea?.label}
+                  </span>
+                </>
               )}
             </div>
-          )}
+            {activeId !== null && (
+              <div className="studio-topbar-actions">
+                <span
+                  className="studio-status studio-topbar-status"
+                  data-dirty={status.dirty}
+                  role="status"
+                  title={status.label}
+                >
+                  <span className="truncate">{status.label}</span>
+                </span>
+                <Button
+                  data-variant="text"
+                  data-size="small"
+                  disabled={busy || !project}
+                  onClick={() => setProjectDialog('edit')}
+                >
+                  编辑作品信息
+                </Button>
+              </div>
+            )}
+          </header>
+
+          <div ref={contentScroll} className="studio-scroll">
+            {activeId === null ? (
+              <ProjectLibrary
+                projects={projects}
+                loading={listLoading}
+                error={listError}
+                onCreate={createProject}
+                onProject={(id) => void switchProject(id)}
+                onRetry={onSaved}
+              />
+            ) : (
+              <div className="studio-content" data-area={area}>
+                <header className="studio-project-header">
+                  <span className="studio-project-icon studio-page-icon">
+                    <WorkspaceIcon name="document" />
+                  </span>
+                  <h1>{displayProject?.title ?? '作品'}</h1>
+                  {displayProject?.description && (
+                    <p className="studio-project-summary">
+                      {displayProject.description}
+                    </p>
+                  )}
+                </header>
+                <div
+                  className="studio-workspace"
+                  aria-busy={loading || undefined}
+                >
+                  {loading ? (
+                    <WorkspaceLoading description="正在读取作品…" />
+                  ) : readError ? (
+                    <InlineAlert
+                      type="error"
+                      title="读取作品失败"
+                      description={readError}
+                      action={
+                        <Button onClick={() => void load(activeId)}>
+                          重新加载
+                        </Button>
+                      }
+                    />
+                  ) : project ? (
+                    <>
+                      {area === 'draft' ? (
+                        <DraftWorkspace
+                          key={`draft:${session}`}
+                          {...childProps}
+                          projectDescription={project.description}
+                          onOpenManuscript={openDraftResult}
+                          onOpenOutline={() => void switchArea('outline')}
+                        />
+                      ) : area === 'story' ? (
+                        <StoryWorkspace
+                          key={`story:${session}`}
+                          {...childProps}
+                        />
+                      ) : area === 'outline' ? (
+                        <OutlineWorkspace
+                          key={`outline:${session}`}
+                          {...childProps}
+                          onOpenProposal={() => void switchArea('story')}
+                        />
+                      ) : area === 'chapter' ? (
+                        <ChapterWorkspace
+                          key={`chapter:${session}`}
+                          {...childProps}
+                          initialChapter={chapterDestination}
+                          onOpenOutline={() => void switchArea('outline')}
+                        />
+                      ) : (
+                        <ManuscriptWorkspace
+                          key={`manuscript:${session}`}
+                          {...childProps}
+                          initialSelection={manuscriptDestination}
+                          onOpenChapter={(identity) =>
+                            void switchArea('chapter', identity)
+                          }
+                        />
+                      )}
+                    </>
+                  ) : null}
+                </div>
+              </div>
+            )}
+          </div>
         </main>
       </div>
+      <DrawerBackdrop className="studio-mobile-backdrop" />
+      <DrawerContent className="studio-mobile-sidebar">
+        <header className="studio-brand">
+          <span className="studio-mark" aria-hidden="true">
+            S
+          </span>
+          <DrawerTitle>StoryForge</DrawerTitle>
+          <DrawerClose
+            className="studio-icon-button studio-mobile-close"
+            aria-label="关闭导航"
+          >
+            ×
+          </DrawerClose>
+        </header>
+        {sidebar}
+      </DrawerContent>
       {projectDialog !== null && (
         <ProjectDialog
           mode={projectDialog}
@@ -377,6 +451,6 @@ export function Workspace() {
           onSave={(values) => void saveProject(values)}
         />
       )}
-    </div>
+    </Drawer>
   );
 }

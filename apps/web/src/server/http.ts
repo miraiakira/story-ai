@@ -8,6 +8,7 @@ import {
   createProvider,
   createOutlineProvider,
   createChapterProvider,
+  createChapterContinuationProvider,
   timeoutConfig,
 } from '@storyforge/ai/provider';
 import { outlineRepository } from './repositories/outline-repository';
@@ -16,10 +17,17 @@ import { OutlineGenerationService } from './services/outline-generation-service'
 import { chapterRepository } from './repositories/chapter-repository';
 import { ChapterService } from './services/chapter-service';
 import { ChapterGenerationService } from './services/chapter-generation-service';
+import { ChapterContinuationService } from './services/chapter-continuation-service';
 import { manuscriptRepository } from './repositories/manuscript-repository';
 import { ManuscriptService } from './services/manuscript-service';
 export const manuscriptService = new ManuscriptService(manuscriptRepository);
 export const chapterService = new ChapterService(chapterRepository);
+export const chapterContinuationService = () =>
+  new ChapterContinuationService(
+    { ...chapterRepository, finishRun: storyRepository.finishRun },
+    createChapterContinuationProvider(),
+    timeoutConfig(),
+  );
 export const chapterGenerationService = () =>
   new ChapterGenerationService(
     {
