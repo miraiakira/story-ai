@@ -6,4 +6,5 @@ node_modules/
 coverage/
 .quality-runs/
 .storyforge-ltx/
+.storyforge-h3/
 .DS_Store

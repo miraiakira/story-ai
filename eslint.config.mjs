@@ -5,6 +5,7 @@ const config = [
     ignores: [
       '**/node_modules/**',
       '**/.next/**',
+      '**/.storyforge-h3/**',
       '**/drizzle/**',
       '**/next-env.d.ts',
     ],

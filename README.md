@@ -8,9 +8,13 @@ StoryForge AI 将小说片段改编为中文影视分场剧本。先用原文段
 
 首页可直接打开《三打白骨精》样稿，方便围读。样稿不需要模型。生成复用下文的 `AI_PROVIDER` 配置，Mock 模式为示例提供演示稿，自定义原文只会得到流程占位稿。工作区在当前浏览器自动保存一份草稿，无需 PostgreSQL。
 
-在「剧本正文」中展开「分镜试片」。本场剧本、叙事视角和场内情节会纳入提示词，生成目标为 20 秒。可以单独写首帧提示词，用 Z-Image-Turbo 生成 768 × 432 的 PNG。预览后点「用作 VBVR 首帧」再生成图生视频。也可以上传图片，或在「食篮」场次用示例首帧。生成进度、图片、视频和下载都在网页中。
+在「剧本正文」中展开「分镜试片」。本场剧本、叙事视角和场内情节会纳入提示词。MiniMax H3 在本机依次渲染四段 5 秒片段，用每段末帧承接下一段，最后合成带声音的 640 × 360、24 fps、20 秒 MP4。用纯文字生成，或用上传的图片、已生成的首帧或「食篮」场次的示例图生成。网页支持查看进度、取消、播放和下载。
 
-网页生成复用 Apple 芯片 Mac 上已安装的 LTX Desktop 运行环境。文生视频使用 `LTX 2.5 Fast` 和本地文本编码器，图生视频另需 `VBVR`，生成首帧需 `Z-Image-Turbo`。StoryForge 启动独立的本地进程，视频使用 270p、24 fps，结果存储在 `apps/web/.storyforge-ltx/`。如果安装或模型目录用的是自定义位置，在 `apps/web/.env.local` 中设置 `STORYFORGE_LTX_RESOURCES`（应用的 `Contents/Resources`）或 `STORYFORGE_LTX_MODELS_DIR`。也可以从面板复制提示词并打开桌面版 VBVR 或普通图生视频。[LTX Desktop 安装与配置](https://github.com/Lightricks/LTX-Desktop/blob/v1.3.3/docs/setup-and-settings.md)
+可上传一张「人物参考图」，文生和图生的每段都用它参考人物脸部和发型。图生视频也可勾选用首帧作为后续片段的人物参考，默认开启。人物参考会增加内存占用。
+
+在 Apple 芯片 Mac 上安装 `uv` 和 `ffmpeg` 后，阅读 [MiniMax H3 社区许可证](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE)，在项目根目录运行 `bash scripts/setup-h3.sh`。脚本下载约 39 GB 的 H3 Compact 权重并校验文件，中断后可重跑。Next.js App Router 提交和查询任务，独立的 MLX 进程排队渲染。模型和每个任务的视频及日志存储在 `apps/web/.storyforge-h3/`，生成时可离线。
+
+首帧图片由 LTX Desktop 的 `Z-Image-Turbo` 生成，输出 768 × 432 的 PNG。预览后点「用作视频首帧」即可交给 H3。自定义 LTX 安装或模型目录时，在 `apps/web/.env.local` 中设置 `STORYFORGE_LTX_RESOURCES` 或 `STORYFORGE_LTX_MODELS_DIR`。也可从面板复制提示词并打开桌面版 VBVR 或普通图生视频。[LTX Desktop 安装与配置](https://github.com/Lightricks/LTX-Desktop/blob/v1.3.3/docs/setup-and-settings.md)
 
 ## 小说创作
 

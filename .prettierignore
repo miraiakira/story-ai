@@ -1,5 +1,6 @@
 node_modules
 .next
+.storyforge-h3
 **/next-env.d.ts
 pnpm-lock.yaml
 packages/db/drizzle/meta

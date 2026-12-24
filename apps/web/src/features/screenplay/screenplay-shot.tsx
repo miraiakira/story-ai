@@ -9,6 +9,7 @@ import { Button, CountedTextarea } from '../../components/ui/controls';
 import { ScreenplayShotVideo } from './screenplay-shot-video';
 import {
   buildSceneVideoPrompt,
+  h3VideoSize,
   sampleShotFrame,
   shotVideoDuration,
 } from './shot-video';
@@ -83,7 +84,7 @@ export function ScreenplayShot({
     <details className="screenplay-shot">
       <summary>
         <strong>分镜试片</strong>
-        <span>LTX 2.5 Fast · VBVR</span>
+        <span>MiniMax H3 · 本地 {h3VideoSize.height}p</span>
       </summary>
       <div className="screenplay-shot-content">
         <p className="screenplay-help">
@@ -152,7 +153,7 @@ export function ScreenplayShot({
             data-size="small"
             disabled={disabled || !text}
             onClick={() =>
-              downloadText(text, `第${sceneNumber}场-LTX镜头提示词.txt`)
+              downloadText(text, `第${sceneNumber}场-镜头提示词.txt`)
             }
           >
             下载提示词

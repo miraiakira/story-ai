@@ -5,6 +5,7 @@ export const sampleShotFrame =
 export const shotVideoUrl = '/api/screenplay/shot-video';
 export const maxShotFrameBytes = 10 * 1024 * 1024;
 export const shotVideoDuration = 20;
+export const h3VideoSize = { width: 640, height: 360 };
 export const maxCompiledVideoPromptLength = 6600;
 
 export function buildSceneVideoPrompt({
@@ -27,7 +28,7 @@ export function buildSceneVideoPrompt({
     `A ${shotVideoDuration}-second filmed scene. Follow the script's event order, character roles, prop state and ending. Show each scripted event once. Keep the consequences of each action visible in later beats until the script changes them. Keep faces, wardrobe and setting consistent across cuts. Use the original dialogue with its original speaker, prioritizing the lines that carry the action.`,
     `Setting: ${heading.trim()}`,
     viewpoint.trim() && `Point of view: ${viewpoint.trim()}`,
-    'Pacing: establish the opening situation in 0–5 seconds, play the main action and response in 5–15 seconds, and show the scripted outcome by 20 seconds.',
+    'Pacing: establish the opening situation in 0–5 seconds, play the main action and response in 5–15 seconds, and show the scripted outcome in the last five seconds.',
     direction.trim() &&
       `Staging and camera notes, where consistent with the script: ${direction.trim()}`,
     beats.trim() && `Scene beats: ${beats.trim()}`,

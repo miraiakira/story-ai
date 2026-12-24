@@ -29,6 +29,8 @@ export type ErrorCode =
   | 'GENERATION_RECORD_ERROR'
   | 'LTX_UNAVAILABLE'
   | 'LTX_GENERATION_ERROR'
+  | 'H3_UNAVAILABLE'
+  | 'H3_GENERATION_ERROR'
   | 'INTERNAL_ERROR';
 export class AppError extends Error {
   constructor(

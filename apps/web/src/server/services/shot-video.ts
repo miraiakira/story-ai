@@ -1,5 +1,5 @@
 import 'server-only';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -12,11 +12,23 @@ import {
   shotVideoDuration,
 } from '../../features/screenplay/shot-video';
 import { AppError } from './errors';
+import {
+  prepareH3,
+  readH3Shot,
+  startH3Shot,
+  stopH3Shot,
+  streamH3Shot,
+} from './local-h3';
 import { ltxRequest, prepareLtxModel } from './local-ltx';
 
-const shotMode = z.enum(['vbvr', 'text-to-image', 'text-to-video']);
+const ltxMode = z.enum(['vbvr', 'text-to-image', 'text-to-video']);
+const shotMode = z.enum([
+  ...ltxMode.options,
+  'h3-text-to-video',
+  'h3-image-to-video',
+]);
 const upstreamJobSchema = shotVideoJobSchema.extend({
-  feature: shotMode,
+  feature: ltxMode,
   error_code: z.string().nullable(),
   outputs: z.array(z.object({ id: z.uuid(), media_kind: z.string() })),
 });
@@ -80,7 +92,7 @@ function postLtx(path: string, body?: unknown) {
   });
 }
 
-function frameExtension(bytes: Buffer) {
+function frameExtension(bytes: Buffer, label = '首帧') {
   if (
     bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
   )
@@ -93,7 +105,7 @@ function frameExtension(bytes: Buffer) {
     return 'webp';
   throw new AppError(
     'VALIDATION_ERROR',
-    '请选择 PNG、JPEG 或 WebP 首帧。',
+    `请选择 PNG、JPEG 或 WebP ${label}。`,
     400,
   );
 }
@@ -106,13 +118,10 @@ async function addInputAsset(path: string) {
   );
 }
 
-async function prepareInputAsset(
+async function loadUploadedFrame(
   frame: FormDataEntryValue | null,
-  useSample: boolean,
+  label = '首帧',
 ) {
-  if (frame === null && useSample) {
-    return addInputAsset(join(process.cwd(), 'public', sampleShotFrame));
-  }
   if (
     !(frame instanceof File) ||
     frame.size === 0 ||
@@ -120,12 +129,24 @@ async function prepareInputAsset(
   ) {
     throw new AppError(
       'VALIDATION_ERROR',
-      '请选择一张不超过 10 MB 的首帧。',
+      `请选择一张不超过 10 MB 的${label}。`,
       400,
     );
   }
   const bytes = Buffer.from(await frame.arrayBuffer());
-  const extension = frameExtension(bytes);
+  return { bytes, extension: frameExtension(bytes, label) };
+}
+
+function sampleFramePath() {
+  return join(process.cwd(), 'public', sampleShotFrame);
+}
+
+async function prepareInputAsset(
+  frame: FormDataEntryValue | null,
+  useSample: boolean,
+) {
+  if (frame === null && useSample) return addInputAsset(sampleFramePath());
+  const { bytes, extension } = await loadUploadedFrame(frame);
   const folder = await mkdtemp(join(tmpdir(), 'storyforge-frame-'));
   const path = join(folder, `start.${extension}`);
   try {
@@ -136,18 +157,49 @@ async function prepareInputAsset(
   }
 }
 
+async function loadH3Frame(form: FormData) {
+  const imageJob = form.get('imageJob');
+  if (imageJob) {
+    const asset = await getOutput(z.uuid().parse(imageJob), 'image');
+    const response = await ltxRequest(`/api/assets/${asset.id}/bytes`);
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new AppError('LTX_GENERATION_ERROR', '无法读取已生成的首帧。', 502);
+    }
+    const bytes = Buffer.from(await response.arrayBuffer());
+    return { bytes, extension: frameExtension(bytes) };
+  }
+  const frame = form.get('frame');
+  if (frame === null && form.get('sample') === 'true') {
+    const bytes = await readFile(sampleFramePath());
+    return { bytes, extension: frameExtension(bytes) };
+  }
+  return loadUploadedFrame(frame);
+}
+
 export async function createShotVideo(request: Request) {
   requireLocalShotRequest(request, true);
+  const contentLength = Number(request.headers.get('content-length'));
+  const multipartAllowance = 64 * 1024;
+  if (contentLength > 2 * maxShotFrameBytes + multipartAllowance) {
+    throw new AppError(
+      'VALIDATION_ERROR',
+      '首帧和人物参考图各不能超过 10 MB。',
+      413,
+    );
+  }
+  const form = await request.formData().catch(() => {
+    throw new AppError('VALIDATION_ERROR', '无法读取提示词和图片。', 400);
+  });
+  const mode = shotMode.parse(form.get('mode') ?? 'vbvr');
+  const isH3 = mode === 'h3-text-to-video' || mode === 'h3-image-to-video';
+  const reference = isH3 ? form.get('characterReference') : null;
   if (
-    Number(request.headers.get('content-length')) >
-    maxShotFrameBytes + 64 * 1024
+    reference === null &&
+    contentLength > maxShotFrameBytes + multipartAllowance
   ) {
     throw new AppError('VALIDATION_ERROR', '首帧不能超过 10 MB。', 413);
   }
-  const form = await request.formData().catch(() => {
-    throw new AppError('VALIDATION_ERROR', '无法读取提示词和首帧。', 400);
-  });
-  const mode = shotMode.parse(form.get('mode') ?? 'vbvr');
   const prompt = promptSchema
     .max(
       mode === 'text-to-image'
@@ -155,6 +207,19 @@ export async function createShotVideo(request: Request) {
         : maxCompiledVideoPromptLength,
     )
     .parse(form.get('prompt'));
+  if (isH3) {
+    await prepareH3();
+    const characterReference =
+      reference === null
+        ? undefined
+        : await loadUploadedFrame(reference, '人物参考图');
+    return startH3Shot(prompt, {
+      firstFrame:
+        mode === 'h3-image-to-video' ? await loadH3Frame(form) : undefined,
+      characterReference,
+      reuseFirstFrame: form.get('reuseFirstFrame') === 'true',
+    });
+  }
   await prepareLtxModel(mode);
   const videoParams = {
     model: 'ltx-2.5-fast',
@@ -205,6 +270,8 @@ async function getUpstreamJob(id: string) {
 }
 
 export async function readShotVideo(id: string) {
+  const h3 = await readH3Shot(id);
+  if (h3) return h3;
   const job = await getUpstreamJob(id);
   let progress: number | undefined;
   if (job.status === 'running') {
@@ -229,6 +296,8 @@ export async function readShotVideo(id: string) {
 }
 
 export async function stopShotVideo(id: string) {
+  const h3 = await readH3Shot(id);
+  if (h3) return stopH3Shot(h3);
   const job = await getUpstreamJob(id);
   if (job.status !== 'queued' && job.status !== 'running')
     return { id, status: job.status };
@@ -254,6 +323,12 @@ export async function streamShotVideo(
   kind: 'video' | 'image',
   request: Request,
 ) {
+  const h3 = await readH3Shot(id);
+  if (h3) {
+    if (kind === 'image')
+      throw new AppError('H3_GENERATION_ERROR', '此任务生成的是视频。', 404);
+    return streamH3Shot(h3, request);
+  }
   const asset = await getOutput(id, kind);
   const range = request.headers.get('range');
   const response = await ltxRequest(`/api/assets/${asset.id}/bytes`, {

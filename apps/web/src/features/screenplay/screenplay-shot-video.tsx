@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { api, ApiError, errorMessage } from '../../components/api';
 import { Button, CountedTextarea } from '../../components/ui/controls';
@@ -176,16 +176,39 @@ export function ScreenplayShotVideo({
   const imagePrompt = editedImagePrompt ?? imageStarter;
   const [frame, setFrame] = useState<File>();
   const [generatedFrame, setGeneratedFrame] = useState<string>();
+  const [characterReference, setCharacterReference] = useState<File>();
+  const [reuseFirstFrame, setReuseFirstFrame] = useState(true);
+  const referenceInput = useRef<HTMLInputElement>(null);
+  const hasFirstFrame = Boolean(sample || frame || generatedFrame);
   const videoBusy =
-    disabled || video.sending || video.active || video.restoring;
+    disabled ||
+    video.sending ||
+    video.active ||
+    video.restoring ||
+    image.sending ||
+    image.active;
   const imageBusy =
-    disabled || image.sending || image.active || image.restoring;
+    disabled ||
+    image.sending ||
+    image.active ||
+    image.restoring ||
+    video.sending ||
+    video.active;
 
-  function generateVideo(mode: 'text-to-video' | 'vbvr') {
+  function generateVideo(mode: 'h3-text-to-video' | 'h3-image-to-video') {
     const body = new FormData();
     body.set('prompt', prompt);
     body.set('mode', mode);
-    if (mode === 'vbvr') {
+    if (characterReference) {
+      if (characterReference.size > maxShotFrameBytes) {
+        video.setError('人物参考图不能超过 10 MB。');
+        return;
+      }
+      body.set('characterReference', characterReference);
+    }
+    if (mode === 'h3-image-to-video') {
+      if (reuseFirstFrame && !characterReference)
+        body.set('reuseFirstFrame', 'true');
       if (generatedFrame) body.set('imageJob', generatedFrame);
       else if (frame) {
         if (frame.size > maxShotFrameBytes) {
@@ -212,13 +235,43 @@ export function ScreenplayShotVideo({
 
   return (
     <div className="screenplay-video">
+      <label>
+        人物参考图（可选）
+        <input
+          ref={referenceInput}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          disabled={videoBusy}
+          onChange={(event) =>
+            setCharacterReference(event.currentTarget.files?.[0])
+          }
+        />
+        <span className="screenplay-help">
+          上传脸和发型清楚的图片。每个片段都会用这张图参考人物外观。
+        </span>
+      </label>
+      {characterReference && (
+        <div className="screenplay-scene-actions">
+          <Button
+            data-size="small"
+            disabled={videoBusy}
+            onClick={() => {
+              setCharacterReference(undefined);
+              if (referenceInput.current) referenceInput.current.value = '';
+            }}
+          >
+            清除人物参考图
+          </Button>
+        </div>
+      )}
       <div className="screenplay-scene-actions">
         <Button
           data-size="small"
           disabled={videoBusy || !prompt}
-          onClick={() => generateVideo('text-to-video')}
+          onClick={() => generateVideo('h3-text-to-video')}
         >
-          纯文字生成 {shotVideoDuration} 秒试片
+          {characterReference ? '用人物参考图生成' : '纯文字生成'}{' '}
+          {shotVideoDuration} 秒试片
         </Button>
       </div>
       <label>
@@ -260,8 +313,8 @@ export function ScreenplayShotVideo({
               onClick={() => setGeneratedFrame(image.job?.id)}
             >
               {generatedFrame === image.job.id
-                ? '已选为 VBVR 首帧'
-                : '用作 VBVR 首帧'}
+                ? '已选为视频首帧'
+                : '用作视频首帧'}
             </Button>
             <a href={preview} download="分镜首帧.png">
               下载首帧
@@ -285,15 +338,28 @@ export function ScreenplayShotVideo({
           }}
         />
       </label>
+      {!characterReference && hasFirstFrame && (
+        <label className="screenplay-help">
+          <span>
+            <input
+              type="checkbox"
+              checked={reuseFirstFrame}
+              disabled={videoBusy}
+              onChange={(event) =>
+                setReuseFirstFrame(event.currentTarget.checked)
+              }
+            />{' '}
+            后续片段也用首帧参考人物外观
+          </span>
+        </label>
+      )}
       <div className="screenplay-scene-actions">
         <Button
           data-size="small"
-          disabled={
-            videoBusy || !prompt || (!sample && !frame && !generatedFrame)
-          }
-          onClick={() => generateVideo('vbvr')}
+          disabled={videoBusy || !prompt || !hasFirstFrame}
+          onClick={() => generateVideo('h3-image-to-video')}
         >
-          用首帧生成 {shotVideoDuration} 秒 VBVR 试片
+          用首帧生成 {shotVideoDuration} 秒试片
         </Button>
         <JobStatus controller={video} label="试片" />
       </div>
